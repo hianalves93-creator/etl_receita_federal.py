@@ -1,10 +1,11 @@
 """ETL Receita Federal - Dados Abertos CNPJ (Brasil inteiro).
 
-Baixa o snapshot mensal mais recente do portal de arquivos da Receita
-(Empresas, Estabelecimentos, Simples, Cnaes e Municipios, incluindo
-empresas baixadas/inaptas), carrega nas tabelas cruas rf_* no Postgres
-via COPY e, ao final, monta a tabela `empresas` no formato do app
-Radar Empresarial (inaptas, suspensas e baixadas, já cruzada).
+MODO ENXUTO para o app Radar Empresarial: baixa o snapshot mensal mais
+recente da Receita, filtra DURANTE a carga só os estabelecimentos
+suspensos (03), inaptos (04) e baixados (08) e mantém no banco apenas a
+tabela final `empresas`, já cruzada no formato do app. As tabelas cruas
+do Brasil inteiro nunca são gravadas (não cabem no Supabase); as de
+apoio rf_cnaes/rf_municipios são pequenas e ficam.
 
 Variáveis de ambiente:
   DATABASE_URL  (obrigatória) URL do Postgres.
@@ -33,43 +34,32 @@ WEBDAV = "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastr
 # WebDAV, senha vazia). Não é credencial privada.
 SHARE_TOKEN = "gn672Ad4CF8N6TK"
 
-# tabela -> (prefixo dos zips, colunas na ordem do layout oficial)
-TABELAS: dict[str, tuple[str, list[str]]] = {
-    "rf_empresas": ("Empresas", [
-        "cnpj_basico", "razao_social", "natureza_juridica",
-        "qualificacao_responsavel", "capital_social", "porte",
-        "ente_federativo",
-    ]),
-    "rf_estabelecimentos": ("Estabelecimentos", [
-        "cnpj_basico", "cnpj_ordem", "cnpj_dv", "matriz_filial",
-        "nome_fantasia", "situacao_cadastral", "data_situacao_cadastral",
-        "motivo_situacao_cadastral", "nome_cidade_exterior", "pais",
-        "data_inicio_atividade", "cnae_fiscal_principal",
-        "cnae_fiscal_secundaria", "tipo_logradouro", "logradouro", "numero",
-        "complemento", "bairro", "cep", "uf", "municipio", "ddd_1",
-        "telefone_1", "ddd_2", "telefone_2", "ddd_fax", "fax",
-        "correio_eletronico", "situacao_especial", "data_situacao_especial",
-    ]),
-    "rf_simples": ("Simples", [
-        "cnpj_basico", "opcao_simples", "data_opcao_simples",
-        "data_exclusao_simples", "opcao_mei", "data_opcao_mei",
-        "data_exclusao_mei",
-    ]),
+# Situações que interessam ao Radar Empresarial.
+SITUACOES = {"03", "04", "08"}
+
+# Colunas de Estabelecimentos (layout oficial) e índices usados.
+EST_COLUNAS = [
+    "cnpj_basico", "cnpj_ordem", "cnpj_dv", "matriz_filial",
+    "nome_fantasia", "situacao_cadastral", "data_situacao_cadastral",
+    "motivo_situacao_cadastral", "nome_cidade_exterior", "pais",
+    "data_inicio_atividade", "cnae_fiscal_principal",
+    "cnae_fiscal_secundaria", "tipo_logradouro", "logradouro", "numero",
+    "complemento", "bairro", "cep", "uf", "municipio", "ddd_1",
+    "telefone_1", "ddd_2", "telefone_2", "ddd_fax", "fax",
+    "correio_eletronico", "situacao_especial", "data_situacao_especial",
+]
+# Só as colunas necessárias ao app vão para a tabela de passagem.
+EST_UTEIS = [
+    "cnpj_basico", "cnpj_ordem", "cnpj_dv", "nome_fantasia",
+    "situacao_cadastral", "data_situacao_cadastral",
+    "motivo_situacao_cadastral", "data_inicio_atividade",
+    "cnae_fiscal_principal", "cnae_fiscal_secundaria", "tipo_logradouro",
+    "logradouro", "numero", "complemento", "bairro", "cep", "uf",
+    "municipio", "ddd_1", "telefone_1", "correio_eletronico",
+]
+APOIO = {
     "rf_cnaes": ("Cnaes", ["codigo", "descricao"]),
     "rf_municipios": ("Municipios", ["codigo", "descricao"]),
-}
-
-INDICES = {
-    "rf_empresas": ["CREATE UNIQUE INDEX ON rf_empresas (cnpj_basico)"],
-    "rf_estabelecimentos": [
-        "CREATE UNIQUE INDEX ON rf_estabelecimentos (cnpj)",
-        "CREATE INDEX ON rf_estabelecimentos (uf)",
-        "CREATE INDEX ON rf_estabelecimentos (situacao_cadastral)",
-        "CREATE INDEX ON rf_estabelecimentos (cnae_fiscal_principal)",
-    ],
-    "rf_simples": ["CREATE UNIQUE INDEX ON rf_simples (cnpj_basico)"],
-    "rf_cnaes": ["CREATE UNIQUE INDEX ON rf_cnaes (codigo)"],
-    "rf_municipios": ["CREATE UNIQUE INDEX ON rf_municipios (codigo)"],
 }
 
 
@@ -141,60 +131,90 @@ class Latin1ParaUtf8(io.RawIOBase):
         return n
 
 
-def criar_carga(cur, tabela: str, colunas: list[str]) -> None:
-    cols = ", ".join(f"{c} text" for c in colunas)
-    extra = ""
-    if tabela == "rf_estabelecimentos":
-        extra = (", cnpj text GENERATED ALWAYS AS "
-                 "(cnpj_basico || cnpj_ordem || cnpj_dv) STORED")
-    cur.execute(f"DROP TABLE IF EXISTS {tabela}_carga")
-    cur.execute(f"CREATE UNLOGGED TABLE {tabela}_carga ({cols}{extra})")
 
-
-def carregar_zip(cur, tabela: str, colunas: list[str], caminho: Path) -> int:
-    total = 0
+def linhas_zip(caminho: Path):
+    """Itera as linhas CSV (latin-1, ';') de todos os arquivos do zip."""
     with zipfile.ZipFile(caminho) as z:
         for nome in z.namelist():
             if nome.endswith("/"):
                 continue
             with z.open(nome) as bruto:
-                fluxo = io.BufferedReader(Latin1ParaUtf8(bruto), buffer_size=1024 * 1024)
-                cur.copy_expert(
-                    f"COPY {tabela}_carga ({', '.join(colunas)}) FROM STDIN "
-                    "WITH (FORMAT csv, DELIMITER ';', QUOTE '\"', ENCODING 'UTF8')",
-                    fluxo,
-                )
-                total += cur.rowcount
+                texto = io.TextIOWrapper(bruto, encoding="latin-1", newline="")
+                yield from csv.reader(texto, delimiter=";", quotechar='"')
+                texto.detach()
+
+
+def copiar(cur, tabela: str, colunas: list[str], linhas) -> int:
+    """COPY de linhas já filtradas (iterável de listas) para a tabela."""
+    buffer = io.StringIO()
+    escritor = csv.writer(buffer, delimiter=";", quotechar='"',
+                          quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
+    total = 0
+    for linha in linhas:
+        escritor.writerow(linha)
+        total += 1
+        if total % 100_000 == 0:
+            buffer.seek(0)
+            cur.copy_expert(
+                f"COPY {tabela} ({', '.join(colunas)}) FROM STDIN "
+                "WITH (FORMAT csv, DELIMITER ';', QUOTE '\"', ENCODING 'UTF8')",
+                io.BytesIO(buffer.getvalue().encode("utf-8")))
+            buffer = io.StringIO()
+            escritor = csv.writer(buffer, delimiter=";", quotechar='"',
+                                  quoting=csv.QUOTE_MINIMAL, lineterminator="\n")
+    if buffer.tell():
+        buffer.seek(0)
+        cur.copy_expert(
+            f"COPY {tabela} ({', '.join(colunas)}) FROM STDIN "
+            "WITH (FORMAT csv, DELIMITER ';', QUOTE '\"', ENCODING 'UTF8')",
+            io.BytesIO(buffer.getvalue().encode("utf-8")))
     return total
 
 
-def trocar_tabela(cur, tabela: str) -> None:
+def baixar_e_processar(s, mes, arquivos, prefixo, processar):
+    """Baixa cada zip do prefixo e entrega o caminho ao processador."""
+    zips = sorted(a for a in arquivos if a.startswith(prefixo) and a.endswith(".zip"))
+    if not zips:
+        raise RuntimeError(f"Nenhum arquivo {prefixo}*.zip em {mes}.")
+    total = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for arquivo in zips:
+            destino = Path(tmp) / arquivo
+            log(f"  baixando {arquivo}")
+            baixar(s, mes, arquivo, destino)
+            log(f"  processando {arquivo}")
+            total += processar(destino)
+            destino.unlink()
+            log(f"  {prefixo}: {total:,} linhas aproveitadas até agora")
+    return total
+
+
+def carregar_apoio(cur, s, mes, arquivos, tabela: str) -> None:
+    prefixo, colunas = APOIO[tabela]
+    cols = ", ".join(f"{c} text" for c in colunas)
+    cur.execute(f"DROP TABLE IF EXISTS {tabela}_carga")
+    cur.execute(f"CREATE UNLOGGED TABLE {tabela}_carga ({cols})")
+    baixar_e_processar(s, mes, arquivos, prefixo,
+                       lambda caminho: copiar(cur, f"{tabela}_carga", colunas,
+                                              linhas_zip(caminho)))
     cur.execute(f"DROP TABLE IF EXISTS {tabela} CASCADE")
     cur.execute(f"ALTER TABLE {tabela}_carga RENAME TO {tabela}")
     cur.execute(f"ALTER TABLE {tabela} SET LOGGED")
-    for ddl in INDICES[tabela]:
-        log(f"  índice: {ddl}")
-        cur.execute(ddl)
+    cur.execute(f"CREATE UNIQUE INDEX ON {tabela} (codigo)")
     cur.execute(f"ANALYZE {tabela}")
-
+    log(f"{tabela}: pronto")
 
 
 def montar_radar(cur) -> None:
-    """Monta a tabela `empresas` no formato do app Radar Empresarial.
-
-    Cruza as tabelas cruas rf_* e guarda só inaptas (04), suspensas (03)
-    e baixadas (08), preservando a marcação nao_contatar (LGPD) da carga
-    anterior.
-    """
-    log("radar: montando tabela empresas (inaptas, suspensas e baixadas)")
-    # Na primeira carga a tabela do app ainda não existe.
+    """Cruza as passagens e monta `empresas` no formato do app."""
+    log("radar: montando tabela empresas")
     cur.execute("CREATE TABLE IF NOT EXISTS empresas "
                 "(cnpj text, nao_contatar boolean DEFAULT false)")
     cur.execute("DROP TABLE IF EXISTS empresas_carga")
     cur.execute("""
         CREATE UNLOGGED TABLE empresas_carga AS
         SELECT
-            est.cnpj,
+            est.cnpj_basico || est.cnpj_ordem || est.cnpj_dv AS cnpj,
             emp.razao_social,
             NULLIF(est.nome_fantasia, '') AS nome_fantasia,
             CASE est.situacao_cadastral
@@ -229,15 +249,15 @@ def montar_radar(cur) -> None:
             COALESCE(antiga.nao_contatar, false) AS nao_contatar,
             'Receita Federal - Dados Abertos CNPJ' AS fonte,
             now() AS atualizado_em
-        FROM rf_estabelecimentos est
-        JOIN rf_empresas emp ON emp.cnpj_basico = est.cnpj_basico
-        LEFT JOIN rf_simples sim ON sim.cnpj_basico = est.cnpj_basico
+        FROM radar_est est
+        JOIN radar_emp emp ON emp.cnpj_basico = est.cnpj_basico
+        LEFT JOIN radar_sim sim ON sim.cnpj_basico = est.cnpj_basico
         LEFT JOIN rf_municipios mun ON mun.codigo = est.municipio
-        LEFT JOIN empresas antiga ON antiga.cnpj = est.cnpj
-        WHERE est.situacao_cadastral IN ('03', '04', '08')
+        LEFT JOIN empresas antiga
+               ON antiga.cnpj = est.cnpj_basico || est.cnpj_ordem || est.cnpj_dv
     """)
     cur.execute("SELECT count(*) FROM empresas_carga")
-    log(f"radar: {cur.fetchone()[0]:,} empresas inaptas/suspensas/baixadas")
+    log(f"radar: {cur.fetchone()[0]:,} empresas suspensas/inaptas/baixadas")
     cur.execute("DROP TABLE IF EXISTS empresas CASCADE")
     cur.execute("ALTER TABLE empresas_carga RENAME TO empresas")
     cur.execute("ALTER TABLE empresas SET LOGGED")
@@ -255,6 +275,59 @@ def montar_radar(cur) -> None:
     log("radar: tabela empresas pronta para o app")
 
 
+def carga_completa(cur, s, mes, arquivos) -> None:
+    # 1) Estabelecimentos: só 03/04/08, só colunas úteis.
+    cols = ", ".join(f"{c} text" for c in EST_UTEIS)
+    cur.execute("DROP TABLE IF EXISTS radar_est")
+    cur.execute(f"CREATE UNLOGGED TABLE radar_est ({cols})")
+    idx = [EST_COLUNAS.index(c) for c in EST_UTEIS]
+    idx_situacao = EST_COLUNAS.index("situacao_cadastral")
+
+    def filtrar_est(caminho):
+        return copiar(cur, "radar_est", EST_UTEIS,
+                      ([linha[i] for i in idx] for linha in linhas_zip(caminho)
+                       if len(linha) > idx_situacao
+                       and linha[idx_situacao] in SITUACOES))
+
+    baixar_e_processar(s, mes, arquivos, "Estabelecimentos", filtrar_est)
+
+    cur.execute("SELECT DISTINCT cnpj_basico FROM radar_est")
+    basicos = {r[0] for r in cur.fetchall()}
+    log(f"radar: {len(basicos):,} empresas distintas nas situações alvo")
+
+    # 2) Empresas: só as que têm estabelecimento alvo.
+    cur.execute("DROP TABLE IF EXISTS radar_emp")
+    cur.execute("CREATE UNLOGGED TABLE radar_emp (cnpj_basico text, "
+                "razao_social text, natureza_juridica text, porte text)")
+
+    def filtrar_emp(caminho):
+        return copiar(cur, "radar_emp",
+                      ["cnpj_basico", "razao_social", "natureza_juridica", "porte"],
+                      ([l[0], l[1], l[2], l[5]] for l in linhas_zip(caminho)
+                       if len(l) > 5 and l[0] in basicos))
+
+    baixar_e_processar(s, mes, arquivos, "Empresas", filtrar_emp)
+
+    # 3) Simples/MEI: idem.
+    cur.execute("DROP TABLE IF EXISTS radar_sim")
+    cur.execute("CREATE UNLOGGED TABLE radar_sim "
+                "(cnpj_basico text, opcao_mei text)")
+
+    def filtrar_sim(caminho):
+        return copiar(cur, "radar_sim", ["cnpj_basico", "opcao_mei"],
+                      ([l[0], l[4]] for l in linhas_zip(caminho)
+                       if len(l) > 4 and l[0] in basicos))
+
+    baixar_e_processar(s, mes, arquivos, "Simples", filtrar_sim)
+    del basicos
+
+    # 4) Tabela final do app; passagens são apagadas (modo enxuto).
+    montar_radar(cur)
+    for passagem in ("radar_est", "radar_emp", "radar_sim"):
+        cur.execute(f"DROP TABLE IF EXISTS {passagem}")
+    log("radar: tabelas de passagem apagadas; só a tabela do app ficou")
+
+
 def main() -> int:
     database_url = os.environ.get("DATABASE_URL", "").strip()
     if not database_url:
@@ -264,10 +337,11 @@ def main() -> int:
         return 1
 
     selecionadas = [t.strip() for t in os.environ.get("ETL_TABELAS", "").split(",") if t.strip()]
-    tabelas = selecionadas or list(TABELAS)
-    desconhecidas = [t for t in tabelas if t not in TABELAS]
+    desconhecidas = [t for t in selecionadas if t not in APOIO]
     if desconhecidas:
-        print(f"ERRO: tabelas desconhecidas: {desconhecidas}", file=sys.stderr)
+        print(f"ERRO: no modo enxuto, ETL_TABELAS aceita só {list(APOIO)} "
+              f"(teste rápido); vazio = carga completa. Recebido: {desconhecidas}",
+              file=sys.stderr)
         return 1
 
     s = sessao()
@@ -279,33 +353,14 @@ def main() -> int:
     conn.autocommit = True
     try:
         with conn.cursor() as cur:
-            for tabela in tabelas:
-                prefixo, colunas = TABELAS[tabela]
-                zips = sorted(a for a in arquivos
-                              if a.startswith(prefixo) and a.endswith(".zip"))
-                if not zips:
-                    raise RuntimeError(f"Nenhum arquivo {prefixo}*.zip em {mes}.")
-                log(f"{tabela}: {len(zips)} arquivo(s)")
-                criar_carga(cur, tabela, colunas)
-                linhas = 0
-                with tempfile.TemporaryDirectory() as tmp:
-                    for arquivo in zips:
-                        destino = Path(tmp) / arquivo
-                        log(f"  baixando {arquivo}")
-                        baixar(s, mes, arquivo, destino)
-                        log(f"  carregando {arquivo}")
-                        linhas += carregar_zip(cur, tabela, colunas, destino)
-                        destino.unlink()
-                        log(f"  {tabela}: {linhas:,} linhas até agora")
-                log(f"{tabela}: {linhas:,} linhas; trocando tabela e criando índices")
-                trocar_tabela(cur, tabela)
-                log(f"{tabela}: pronto")
-            necessarias = {"rf_empresas", "rf_estabelecimentos",
-                           "rf_simples", "rf_municipios"}
-            if necessarias.issubset(tabelas):
-                montar_radar(cur)
+            # Apoio sempre (pequeno); no teste rápido, só ele.
+            for tabela in (selecionadas or list(APOIO)):
+                carregar_apoio(cur, s, mes, arquivos, tabela)
+            if selecionadas:
+                log("teste rápido concluído: conexão e carga de apoio OK; "
+                    "tabela empresas do app não foi remontada")
             else:
-                log("radar: carga parcial, tabela empresas do app não foi remontada")
+                carga_completa(cur, s, mes, arquivos)
     finally:
         conn.close()
     log(f"ETL concluído (snapshot {mes}).")
