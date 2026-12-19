@@ -289,7 +289,15 @@ def montar_radar(cur) -> None:
         log(f"  índice: {ddl}")
         cur.execute(ddl)
     cur.execute("ANALYZE empresas")
-    log("radar: tabela empresas pronta para o app")
+    # A tabela é recriada a cada carga, então permissão de leitura do app
+    # (chave publicável = papel anon/authenticated via PostgREST) precisa
+    # ser reaplicada aqui, senão o app recebe 401 permission denied.
+    cur.execute("ALTER TABLE empresas ENABLE ROW LEVEL SECURITY")
+    cur.execute("DROP POLICY IF EXISTS leitura_app ON empresas")
+    cur.execute("CREATE POLICY leitura_app ON empresas FOR SELECT "
+                "TO anon, authenticated USING (true)")
+    cur.execute("GRANT SELECT ON empresas TO anon, authenticated")
+    log("radar: tabela empresas pronta para o app (leitura liberada)")
 
 
 def carga_completa(cur, s, mes, arquivos) -> None:
