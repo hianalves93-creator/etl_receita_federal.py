@@ -299,6 +299,10 @@ def montar_radar(cur) -> None:
     cur.execute("CREATE POLICY leitura_app ON empresas FOR SELECT "
                 "TO anon, authenticated USING (true)")
     cur.execute("GRANT SELECT ON empresas TO anon, authenticated")
+    cur.execute("GRANT UPDATE (nao_contatar) ON empresas TO anon, authenticated")
+    cur.execute("DROP POLICY IF EXISTS atualiza_nao_contatar ON empresas")
+    cur.execute("CREATE POLICY atualiza_nao_contatar ON empresas FOR UPDATE "
+                "TO anon, authenticated USING (true) WITH CHECK (true)")
     log("radar: tabela empresas pronta para o app (leitura liberada)")
 
 
@@ -438,6 +442,13 @@ def main() -> int:
                 cur.execute("CREATE POLICY leitura_app ON empresas FOR SELECT "
                             "TO anon, authenticated USING (true)")
                 cur.execute("GRANT SELECT ON empresas TO anon, authenticated")
+                cur.execute("GRANT UPDATE (nao_contatar) ON empresas "
+                            "TO anon, authenticated")
+                cur.execute("DROP POLICY IF EXISTS atualiza_nao_contatar "
+                            "ON empresas")
+                cur.execute("CREATE POLICY atualiza_nao_contatar ON empresas "
+                            "FOR UPDATE TO anon, authenticated "
+                            "USING (true) WITH CHECK (true)")
                 cur.execute("SELECT count(*) FROM empresas")
                 log(f"leitura liberada; empresas na base: {cur.fetchone()[0]:,}")
         finally:
