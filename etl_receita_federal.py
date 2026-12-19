@@ -36,12 +36,13 @@ SHARE_TOKEN = "gn672Ad4CF8N6TK"
 
 # Situações que interessam ao Radar Empresarial.
 SITUACOES = {s.strip() for s in
-             os.environ.get("ETL_SITUACOES", "03,04,08").split(",") if s.strip()}
-# Recorte por UF (ex.: ETL_UFS=MA ou MA,PI,CE); vazio = Brasil todo.
-# Permite trabalhar região por região em banco com pouco espaço:
-# cada carga substitui a tabela empresas pelo recorte escolhido.
+             os.environ.get("ETL_SITUACOES", "03,04").split(",") if s.strip()}
+# Recorte por UF (ex.: ETL_UFS=MA ou MA,PI,CE). Padrão seguro: MA, para a
+# execução mensal agendada (campo tabelas vazio) nunca tentar o Brasil
+# inteiro e estourar o Supabase Free nem apagar a região em uso.
+# Brasil todo só com pedido explícito: uf=BR.
 UFS = {u.strip().upper() for u in
-       os.environ.get("ETL_UFS", "").split(",") if u.strip()}
+       os.environ.get("ETL_UFS", "MA").split(",") if u.strip()}
 
 # Colunas de Estabelecimentos (layout oficial) e índices usados.
 EST_COLUNAS = [
@@ -415,7 +416,10 @@ def main() -> int:
             chave, _, valor = par.partition("=")
             chave, valor = chave.strip().lower(), valor.strip()
             if chave in ("uf", "ufs"):
-                UFS.update(u.strip().upper() for u in valor.split(",") if u.strip())
+                escolhidas = {u.strip().upper() for u in valor.split(",") if u.strip()}
+                UFS.clear()
+                if not escolhidas & {"BR", "TODAS", "*"}:
+                    UFS.update(escolhidas)
             elif chave in ("situacao", "situacoes"):
                 SITUACOES.clear()
                 SITUACOES.update(s.strip() for s in valor.split(",") if s.strip())
