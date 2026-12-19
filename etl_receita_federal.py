@@ -425,6 +425,23 @@ def main() -> int:
                 SITUACOES.update(s.strip() for s in valor.split(",") if s.strip())
         bruto = ""
     selecionadas = [t.strip() for t in bruto.split(",") if t.strip()]
+    if selecionadas == ["liberar_leitura"]:
+        # Só libera a leitura da tabela empresas para o app e conta as
+        # linhas; não baixa nada da Receita. Uso: tabelas=liberar_leitura
+        conn = psycopg2.connect(database_url)
+        conn.autocommit = True
+        try:
+            with conn.cursor() as cur:
+                cur.execute("ALTER TABLE empresas ENABLE ROW LEVEL SECURITY")
+                cur.execute("DROP POLICY IF EXISTS leitura_app ON empresas")
+                cur.execute("CREATE POLICY leitura_app ON empresas FOR SELECT "
+                            "TO anon, authenticated USING (true)")
+                cur.execute("GRANT SELECT ON empresas TO anon, authenticated")
+                cur.execute("SELECT count(*) FROM empresas")
+                log(f"leitura liberada; empresas na base: {cur.fetchone()[0]:,}")
+        finally:
+            conn.close()
+        return 0
     desconhecidas = [t for t in selecionadas if t not in APOIO]
     if desconhecidas:
         print(f"ERRO: no modo enxuto, ETL_TABELAS aceita só {list(APOIO)} "
