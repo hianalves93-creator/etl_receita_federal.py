@@ -35,7 +35,13 @@ WEBDAV = "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastr
 SHARE_TOKEN = "gn672Ad4CF8N6TK"
 
 # Situações que interessam ao Radar Empresarial.
-SITUACOES = {"03", "04", "08"}
+SITUACOES = {s.strip() for s in
+             os.environ.get("ETL_SITUACOES", "03,04,08").split(",") if s.strip()}
+# Recorte por UF (ex.: ETL_UFS=MA ou MA,PI,CE); vazio = Brasil todo.
+# Permite trabalhar região por região em banco com pouco espaço:
+# cada carga substitui a tabela empresas pelo recorte escolhido.
+UFS = {u.strip().upper() for u in
+       os.environ.get("ETL_UFS", "").split(",") if u.strip()}
 
 # Colunas de Estabelecimentos (layout oficial) e índices usados.
 EST_COLUNAS = [
@@ -293,12 +299,16 @@ def carga_completa(cur, s, mes, arquivos) -> None:
     cur.execute(f"CREATE UNLOGGED TABLE radar_est ({cols})")
     idx = [EST_COLUNAS.index(c) for c in EST_UTEIS]
     idx_situacao = EST_COLUNAS.index("situacao_cadastral")
+    idx_uf = EST_COLUNAS.index("uf")
+    log(f"radar: recorte situações={sorted(SITUACOES)} "
+        f"UFs={sorted(UFS) if UFS else 'Brasil todo'}")
 
     def filtrar_est(caminho):
         return copiar(cur, "radar_est", EST_UTEIS,
                       ([linha[i] for i in idx] for linha in linhas_zip(caminho)
-                       if len(linha) > idx_situacao
-                       and linha[idx_situacao] in SITUACOES))
+                       if len(linha) > max(idx_situacao, idx_uf)
+                       and linha[idx_situacao] in SITUACOES
+                       and (not UFS or linha[idx_uf].strip().upper() in UFS)))
 
     baixar_e_processar(s, mes, arquivos, "Estabelecimentos", filtrar_est)
 
@@ -388,7 +398,21 @@ def main() -> int:
     # Letra a mais no fim da colagem (ex.: /postgresv) vira /postgres.
     database_url = re.sub(r"(/postgres)[^/?#\s]*$", r"\1", database_url)
 
-    selecionadas = [t.strip() for t in os.environ.get("ETL_TABELAS", "").split(",") if t.strip()]
+    # Recorte pelo campo tabelas do workflow (sem precisar editar o YAML):
+    # tabelas="uf=MA;situacoes=03,04" = carga completa só do Maranhão,
+    # suspensas e inaptas. uf aceita várias: uf=MA,PI,CE.
+    bruto = os.environ.get("ETL_TABELAS", "").strip()
+    if "=" in bruto:
+        for par in bruto.split(";"):
+            chave, _, valor = par.partition("=")
+            chave, valor = chave.strip().lower(), valor.strip()
+            if chave in ("uf", "ufs"):
+                UFS.update(u.strip().upper() for u in valor.split(",") if u.strip())
+            elif chave in ("situacao", "situacoes"):
+                SITUACOES.clear()
+                SITUACOES.update(s.strip() for s in valor.split(",") if s.strip())
+        bruto = ""
+    selecionadas = [t.strip() for t in bruto.split(",") if t.strip()]
     desconhecidas = [t for t in selecionadas if t not in APOIO]
     if desconhecidas:
         print(f"ERRO: no modo enxuto, ETL_TABELAS aceita só {list(APOIO)} "
