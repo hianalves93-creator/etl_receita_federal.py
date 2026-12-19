@@ -75,8 +75,19 @@ def sessao() -> requests.Session:
 
 
 def listar(s: requests.Session, caminho: str) -> list[str]:
-    r = s.request("PROPFIND", WEBDAV + caminho, headers={"Depth": "1"}, timeout=120)
-    r.raise_for_status()
+    # O portal da Receita oscila (timeout de conexão); tenta algumas vezes
+    # antes de desistir, para uma instabilidade momentânea não derrubar a carga.
+    for tentativa in range(1, 5):
+        try:
+            r = s.request("PROPFIND", WEBDAV + caminho, headers={"Depth": "1"}, timeout=60)
+            r.raise_for_status()
+            break
+        except requests.RequestException as e:
+            if tentativa == 4:
+                raise
+            espera = 20 * tentativa
+            log(f"  portal da Receita não respondeu ({e}); tentando de novo em {espera}s")
+            time.sleep(espera)
     nomes = []
     for href in re.findall(r"<d:href>([^<]+)</d:href>", r.text):
         nome = href.rstrip("/").split("/")[-1]
