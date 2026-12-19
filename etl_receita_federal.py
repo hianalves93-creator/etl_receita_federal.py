@@ -364,12 +364,25 @@ def main() -> int:
               "os colchetes, pela senha do banco no segredo do GitHub.",
               file=sys.stderr)
         return 1
-    partes = re.match(r"^(postgres(?:ql)?://[^:/@]+:)(.*)(@[^@/:]+:\d+/.*)$",
+    partes = re.match(r"^(postgres(?:ql)?://[^:/@]+:)(.*)"
+                      r"(@[^@\s]*\.supabase\.com:\d+/postgres\S*)$",
                       database_url)
-    if partes:
-        from urllib.parse import quote
-        database_url = (partes.group(1) + quote(partes.group(2), safe="")
-                        + partes.group(3))
+    if not partes:
+        # Diagnóstico seguro da estrutura (sem revelar nenhum valor):
+        log("estrutura da URI: "
+            f"comprimento={len(database_url)} "
+            f"arrobas={database_url.count('@')} "
+            f"tem_pooler={'pooler.supabase.com' in database_url} "
+            f"tem_5432={':5432' in database_url} "
+            f"termina_postgres={database_url.rstrip().endswith('/postgres')}")
+        print("ERRO: DATABASE_URL não termina no formato esperado "
+              "...@....pooler.supabase.com:5432/postgres. Confira se a "
+              "linha foi colada inteira, sem quebra no meio.",
+              file=sys.stderr)
+        return 1
+    from urllib.parse import quote
+    database_url = (partes.group(1) + quote(partes.group(2), safe="")
+                    + partes.group(3))
 
     selecionadas = [t.strip() for t in os.environ.get("ETL_TABELAS", "").split(",") if t.strip()]
     desconhecidas = [t for t in selecionadas if t not in APOIO]
