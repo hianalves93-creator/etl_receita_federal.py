@@ -340,10 +340,25 @@ def carga_completa(cur, s, mes, arquivos) -> None:
 
 
 def main() -> int:
-    database_url = os.environ.get("DATABASE_URL", "").strip()
+    database_url = os.environ.get("DATABASE_URL", "").strip().strip("'\"")
     if not database_url:
         print("ERRO: DATABASE_URL não definida. Cadastre o segredo "
               "DATABASE_URL em Settings > Secrets and variables > Actions.",
+              file=sys.stderr)
+        return 1
+    # Aceita só a URI, mesmo se o segredo tiver texto em volta dela
+    # (ex.: comando colado junto). Nunca imprime o valor.
+    achado = re.search(r"postgres(?:ql)?://\S+", database_url)
+    if not achado:
+        print("ERRO: DATABASE_URL não contém uma URI postgresql:// válida. "
+              "O segredo deve ser só a linha de conexão do Session pooler "
+              "do Supabase, sem texto antes ou depois.", file=sys.stderr)
+        return 1
+    database_url = achado.group(0).strip("'\"")
+    if "[" in database_url or "]" in database_url:
+        print("ERRO: DATABASE_URL ainda contém o marcador "
+              "[YOUR-DATABASE-PASSWORD]. Substitua esse trecho, incluindo "
+              "os colchetes, pela senha do banco no segredo do GitHub.",
               file=sys.stderr)
         return 1
 
