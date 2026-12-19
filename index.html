@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Empresarial — Empresas Inaptas e Suspensas</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+header h1{font-size:20px;margin:0}header span{color:var(--mut);font-size:13px}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.filtros{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--txt);font-size:14px}
+.check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);padding-top:22px}
+.check input{width:auto}
+button{background:var(--acc);color:#052e16;border:0;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px}
+button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+#status{margin:14px 2px;color:var(--mut);font-size:14px}
+#erro{display:none;background:#450a0a;border:1px solid var(--bad);padding:12px;border-radius:10px;margin:12px 0;font-size:14px}
+.lista{display:grid;gap:10px}
+.emp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.emp h3{margin:0 0 4px;font-size:15px}
+.meta{color:var(--mut);font-size:13px;line-height:1.5}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;margin-right:6px}
+.INAPTA{background:#7f1d1d;color:#fecaca}.SUSPENSA{background:#78350f;color:#fde68a}
+.mei{background:#14532d;color:#bbf7d0}.simples{background:#1e3a8a;color:#bfdbfe}
+.emp .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.emp a,.emp button{font-size:13px;padding:7px 12px;border-radius:8px;text-decoration:none}
+.wa{background:#16a34a;color:#fff}
+.pag{display:flex;gap:10px;align-items:center;justify-content:center;margin:18px 0}
+@media(max-width:640px){header h1{font-size:17px}}
+</style>
+</head>
+<body>
+<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span></header>
+<main>
+<section class="filtros">
+  <div><label>UF</label><input id="uf" value="MA" maxlength="2" style="text-transform:uppercase"></div>
+  <div><label>Município (contém)</label><input id="municipio" placeholder="Ex.: São Luís"></div>
+  <div><label>Situação</label><select id="situacao"><option value="INAPTA,SUSPENSA">Inapta e suspensa</option><option value="INAPTA">Só inapta</option><option value="SUSPENSA">Só suspensa</option></select></div>
+  <div><label>Enquadramento</label><select id="enq"><option value="">Todos</option><option value="mei">Só MEI</option><option value="simples">Só Simples Nacional</option><option value="nao_mei">Não MEI</option></select></div>
+  <div><label>Razão social ou CNPJ</label><input id="busca" placeholder="Digite para buscar"></div>
+  <div class="check"><input type="checkbox" id="desde2022" checked><span>Apenas a partir de 2022</span></div>
+  <div class="check"><input type="checkbox" id="ocultarNC" checked><span>Ocultar "não contatar"</span></div>
+  <div class="acoes"><button id="buscar">Buscar</button><button class="sec" id="csv">Exportar CSV</button></div>
+</section>
+<div id="erro"></div>
+<p id="status">Carregando…</p>
+<div class="lista" id="lista"></div>
+<div class="pag"><button class="sec" id="ant">← Anterior</button><span id="paginfo"></span><button class="sec" id="prox">Próxima →</button></div>
+</main>
+<script>
+const CONFIG = {
+  supabaseUrl: "https://okzyurnqkdlcwzbdvdml.supabase.co",
+  supabaseAnonKey: "sb_publishable_7LGTH2W4ihswhbA0U-NtzQ_Tlqep5N7"
+};
+const PAGE = 50;
+let page = 0, total = 0, rows = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtCnpj = c => { c = String(c||"").replace(/\D/g,""); return c.length===14 ? c.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,"$1.$2.$3/$4-$5") : c; };
+const fmtData = d => d ? new Date(d+"T00:00:00").toLocaleDateString("pt-BR") : "—";
+const fone = t => String(t||"").replace(/\D/g,"");
+
+function params() {
+  const p = new URLSearchParams();
+  p.set("select","*");
+  const uf = $("uf").value.trim().toUpperCase();
+  if (uf) p.set("uf","eq."+uf);
+  const mun = $("municipio").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+  if (mun) p.set("municipio","ilike.*"+mun+"*");
+  p.set("situacao","in.("+$("situacao").value+")");
+  const enq = $("enq").value;
+  if (enq==="mei") p.set("is_mei","eq.true");
+  if (enq==="nao_mei") p.set("is_mei","eq.false");
+  if (enq==="simples") p.set("is_simples","eq.true");
+  if ($("desde2022").checked) p.set("data_situacao","gte.2022-01-01");
+  if ($("ocultarNC").checked) p.set("nao_contatar","eq.false");
+  const b = $("busca").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[(),*]/g,"");
+  if (b) p.set("or","(razao_social.ilike.*"+b+"*,cnpj.ilike.*"+b.replace(/\D/g,"")+"*)");
+  p.set("order","data_situacao.desc");
+  p.set("limit",PAGE); p.set("offset",page*PAGE);
+  return p;
+}
+
+async function buscar() {
+  $("erro").style.display="none";
+  $("status").textContent="Buscando…";
+  try {
+    const r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?"+params(), {
+      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+CONFIG.supabaseAnonKey, Prefer:"count=exact"}
+    });
+    if (!r.ok) throw new Error("Erro "+r.status+": "+(await r.text()).slice(0,200));
+    const cr = r.headers.get("content-range") || "";
+    total = parseInt(cr.split("/")[1]) || 0;
+    rows = await r.json();
+    render();
+  } catch(e) {
+    $("status").textContent="";
+    $("erro").style.display="block";
+    $("erro").textContent="Não foi possível buscar: "+e.message;
+  }
+}
+
+function render() {
+  $("status").textContent = total.toLocaleString("pt-BR")+" empresas encontradas · mostrando "+rows.length+" nesta página";
+  $("paginfo").textContent = "Página "+(page+1)+" de "+Math.max(1,Math.ceil(total/PAGE)).toLocaleString("pt-BR");
+  $("ant").disabled = page===0;
+  $("prox").disabled = (page+1)*PAGE >= total;
+  $("lista").innerHTML = rows.map(e => {
+    const tel = fone(e.telefone);
+    const wa = tel.length>=10 ? '<a class="wa" target="_blank" href="https://wa.me/55'+tel+'">WhatsApp</a>' : "";
+    return '<article class="emp"><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
+      +'<div><span class="badge '+esc(e.situacao)+'">'+esc(e.situacao)+'</span>'
+      +(e.is_mei?'<span class="badge mei">MEI</span>':"")
+      +(e.is_simples?'<span class="badge simples">Simples</span>':"")+'</div>'
+      +'<div class="meta">CNPJ '+fmtCnpj(e.cnpj)+' · desde '+fmtData(e.data_situacao)+'<br>'
+      +esc([e.endereco,e.municipio,e.uf,e.cep].filter(Boolean).join(" · "))+'<br>'
+      +(e.telefone?"☎ "+esc(e.telefone)+"  ":"")+(e.email?"✉ "+esc(e.email):"")
+      +(e.cnae_principal?"<br>CNAE "+esc(e.cnae_principal):"")+'</div>'
+      +'<div class="row">'+wa+'<button class="sec" onclick="naoContatar(\''+esc(e.cnpj)+'\',this)">Não contatar</button></div></article>';
+  }).join("") || '<p class="meta">Nenhuma empresa com esses filtros.</p>';
+}
+
+async function naoContatar(cnpj, btn) {
+  btn.disabled = true; btn.textContent = "Salvando…";
+  try {
+    const r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?cnpj=eq."+encodeURIComponent(cnpj), {
+      method:"PATCH",
+      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+CONFIG.supabaseAnonKey,
+               "Content-Type":"application/json", Prefer:"return=minimal"},
+      body: JSON.stringify({nao_contatar:true})
+    });
+    if (!r.ok) throw new Error(r.status);
+    btn.textContent = "Marcado ✓";
+    btn.closest(".emp").style.opacity = .45;
+  } catch(e) {
+    btn.disabled = false; btn.textContent = "Não contatar";
+    alert("Não foi possível salvar a marcação (erro "+e.message+").");
+  }
+}
+
+$("csv").onclick = () => {
+  if (!rows.length) return alert("Busque primeiro.");
+  const cols = Object.keys(rows[0]);
+  const csv = [cols.join(";")].concat(rows.map(r => cols.map(c => '"'+String(r[c]??"").replace(/"/g,'""')+'"').join(";"))).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));
+  a.download = "radar-empresas.csv"; a.click();
+};
+$("buscar").onclick = () => { page=0; buscar(); };
+$("ant").onclick = () => { if(page>0){page--;buscar();} };
+$("prox").onclick = () => { if((page+1)*PAGE<total){page++;buscar();} };
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown",e=>{if(e.key==="Enter"){$("buscar").click();}}));
+buscar();
+</script>
+</body>
+</html>

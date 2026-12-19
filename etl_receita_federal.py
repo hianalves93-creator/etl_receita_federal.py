@@ -252,6 +252,7 @@ def montar_radar(cur) -> None:
             emp.natureza_juridica,
             emp.porte,
             COALESCE(sim.opcao_mei = 'S', false) AS is_mei,
+            COALESCE(sim.opcao_simples = 'S', false) AS is_simples,
             est.cnae_fiscal_principal AS cnae_principal,
             NULLIF(est.cnae_fiscal_secundaria, '') AS cnaes_secundarios,
             NULLIF(concat_ws(', ',
@@ -341,11 +342,11 @@ def carga_completa(cur, s, mes, arquivos) -> None:
     # 3) Simples/MEI: idem.
     cur.execute("DROP TABLE IF EXISTS radar_sim")
     cur.execute("CREATE UNLOGGED TABLE radar_sim "
-                "(cnpj_basico text, opcao_mei text)")
+                "(cnpj_basico text, opcao_simples text, opcao_mei text)")
 
     def filtrar_sim(caminho):
-        return copiar(cur, "radar_sim", ["cnpj_basico", "opcao_mei"],
-                      ([l[0], l[4]] for l in linhas_zip(caminho)
+        return copiar(cur, "radar_sim", ["cnpj_basico", "opcao_simples", "opcao_mei"],
+                      ([l[0], l[1], l[4]] for l in linhas_zip(caminho)
                        if len(l) > 4 and l[0] in basicos))
 
     baixar_e_processar(s, mes, arquivos, "Simples", filtrar_sim)
