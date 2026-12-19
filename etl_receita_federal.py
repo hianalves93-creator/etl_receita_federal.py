@@ -385,6 +385,8 @@ def main() -> int:
     from urllib.parse import quote
     database_url = (partes.group(1) + quote(partes.group(2), safe="")
                     + partes.group(3))
+    # Letra a mais no fim da colagem (ex.: /postgresv) vira /postgres.
+    database_url = re.sub(r"(/postgres)[^/?#\s]*$", r"\1", database_url)
 
     selecionadas = [t.strip() for t in os.environ.get("ETL_TABELAS", "").split(",") if t.strip()]
     desconhecidas = [t for t in selecionadas if t not in APOIO]
