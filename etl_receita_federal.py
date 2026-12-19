@@ -355,12 +355,21 @@ def main() -> int:
               "do Supabase, sem texto antes ou depois.", file=sys.stderr)
         return 1
     database_url = achado.group(0).strip("'\"")
+    # Senha com caractere especial (@, #, %, etc.) quebra o parse da URI.
+    # Reconstrói codificando a senha: ela é tudo entre o primeiro ":" depois
+    # do usuário e o último "@" antes do host.
     if "[" in database_url or "]" in database_url:
         print("ERRO: DATABASE_URL ainda contém o marcador "
               "[YOUR-DATABASE-PASSWORD]. Substitua esse trecho, incluindo "
               "os colchetes, pela senha do banco no segredo do GitHub.",
               file=sys.stderr)
         return 1
+    partes = re.match(r"^(postgres(?:ql)?://[^:/@]+:)(.*)(@[^@/:]+:\d+/.*)$",
+                      database_url)
+    if partes:
+        from urllib.parse import quote
+        database_url = (partes.group(1) + quote(partes.group(2), safe="")
+                        + partes.group(3))
 
     selecionadas = [t.strip() for t in os.environ.get("ETL_TABELAS", "").split(",") if t.strip()]
     desconhecidas = [t for t in selecionadas if t not in APOIO]
