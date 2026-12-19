@@ -1,0 +1,41 @@
+name: ETL Mensal - Receita Federal (CNPJ)
+
+on:
+  schedule:
+    - cron: '0 3 10 * *'
+  workflow_dispatch:
+    inputs:
+      tabelas:
+        description: 'Tabelas (vazio = todas; ex.: cnaes,municipios para teste)'
+        required: false
+        default: ''
+
+concurrency:
+  group: etl-receita-federal
+  cancel-in-progress: false
+
+jobs:
+  executar-etl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: |
+          pip install --upgrade pip
+          pip install requests psycopg2-binary
+
+      - name: Executar ETL da Receita Federal
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ETL_TABELAS: ${{ inputs.tabelas }}
+        run: |
+          python etl_receita_federal.py
