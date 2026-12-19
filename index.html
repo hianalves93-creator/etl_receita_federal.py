@@ -42,6 +42,7 @@ button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
   <div><label>Município (contém)</label><input id="municipio" placeholder="Ex.: São Luís"></div>
   <div><label>Situação</label><select id="situacao"><option value="INAPTA,SUSPENSA">Inapta e suspensa</option><option value="INAPTA">Só inapta</option><option value="SUSPENSA">Só suspensa</option></select></div>
   <div><label>Enquadramento</label><select id="enq"><option value="">Todos</option><option value="mei">Só MEI</option><option value="simples">Só Simples Nacional</option><option value="nao_mei">Não MEI</option></select></div>
+  <div><label>Porte</label><select id="porte"><option value="">Todos</option><option value="01">ME — Microempresa</option><option value="03">EPP — Pequeno Porte</option><option value="05">Demais</option></select></div>
   <div><label>Razão social ou CNPJ</label><input id="busca" placeholder="Digite para buscar"></div>
   <div class="check"><input type="checkbox" id="desde2022" checked><span>Apenas a partir de 2022</span></div>
   <div class="check"><input type="checkbox" id="ocultarNC" checked><span>Ocultar "não contatar"</span></div>
@@ -73,6 +74,8 @@ function params() {
   const mun = $("municipio").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   if (mun) p.set("municipio","ilike.*"+mun+"*");
   p.set("situacao","in.("+$("situacao").value+")");
+  const porte = $("porte").value;
+  if (porte) p.set("porte","eq."+porte);
   const enq = $("enq").value;
   if (enq==="mei") p.set("is_mei","eq.true");
   if (enq==="nao_mei") p.set("is_mei","eq.false");
@@ -116,7 +119,8 @@ function render() {
     return '<article class="emp"><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
       +'<div><span class="badge '+esc(e.situacao)+'">'+esc(e.situacao)+'</span>'
       +(e.is_mei?'<span class="badge mei">MEI</span>':"")
-      +(e.is_simples?'<span class="badge simples">Simples</span>':"")+'</div>'
+      +(e.is_simples?'<span class="badge simples">Simples</span>':"")
+      +(e.porte==='01'?'<span class="badge mei">ME</span>':e.porte==='03'?'<span class="badge simples">EPP</span>':"")+'</div>'
       +'<div class="meta">CNPJ '+fmtCnpj(e.cnpj)+' · desde '+fmtData(e.data_situacao)+'<br>'
       +esc([e.endereco,e.municipio,e.uf,e.cep].filter(Boolean).join(" · "))+'<br>'
       +(e.telefone?"☎ "+esc(e.telefone)+"  ":"")+(e.email?"✉ "+esc(e.email):"")
