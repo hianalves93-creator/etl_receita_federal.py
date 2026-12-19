@@ -2,14 +2,15 @@
 
 Baixa o snapshot mensal mais recente do portal de arquivos da Receita
 (Empresas, Estabelecimentos, Simples, Cnaes e Municipios, incluindo
-empresas baixadas/inaptas), carrega em tabelas de carga no Postgres
-via COPY e troca pelas tabelas finais numa transação.
+empresas baixadas/inaptas), carrega nas tabelas cruas rf_* no Postgres
+via COPY e, ao final, monta a tabela `empresas` no formato do app
+Radar Empresarial (inaptas, suspensas e baixadas, já cruzada).
 
 Variáveis de ambiente:
   DATABASE_URL  (obrigatória) URL do Postgres.
   ETL_MES       (opcional) mês no formato AAAA-MM; padrão: mais recente.
   ETL_TABELAS   (opcional) lista separada por vírgula para rodar só parte
-                (ex.: "cnaes,municipios" para teste rápido).
+                (ex.: "rf_cnaes,rf_municipios" para teste rápido).
 """
 
 from __future__ import annotations
@@ -34,12 +35,12 @@ SHARE_TOKEN = "gn672Ad4CF8N6TK"
 
 # tabela -> (prefixo dos zips, colunas na ordem do layout oficial)
 TABELAS: dict[str, tuple[str, list[str]]] = {
-    "empresas": ("Empresas", [
+    "rf_empresas": ("Empresas", [
         "cnpj_basico", "razao_social", "natureza_juridica",
         "qualificacao_responsavel", "capital_social", "porte",
         "ente_federativo",
     ]),
-    "estabelecimentos": ("Estabelecimentos", [
+    "rf_estabelecimentos": ("Estabelecimentos", [
         "cnpj_basico", "cnpj_ordem", "cnpj_dv", "matriz_filial",
         "nome_fantasia", "situacao_cadastral", "data_situacao_cadastral",
         "motivo_situacao_cadastral", "nome_cidade_exterior", "pais",
@@ -49,26 +50,26 @@ TABELAS: dict[str, tuple[str, list[str]]] = {
         "telefone_1", "ddd_2", "telefone_2", "ddd_fax", "fax",
         "correio_eletronico", "situacao_especial", "data_situacao_especial",
     ]),
-    "simples": ("Simples", [
+    "rf_simples": ("Simples", [
         "cnpj_basico", "opcao_simples", "data_opcao_simples",
         "data_exclusao_simples", "opcao_mei", "data_opcao_mei",
         "data_exclusao_mei",
     ]),
-    "cnaes": ("Cnaes", ["codigo", "descricao"]),
-    "municipios": ("Municipios", ["codigo", "descricao"]),
+    "rf_cnaes": ("Cnaes", ["codigo", "descricao"]),
+    "rf_municipios": ("Municipios", ["codigo", "descricao"]),
 }
 
 INDICES = {
-    "empresas": ["CREATE UNIQUE INDEX ON empresas (cnpj_basico)"],
-    "estabelecimentos": [
-        "CREATE UNIQUE INDEX ON estabelecimentos (cnpj)",
-        "CREATE INDEX ON estabelecimentos (uf)",
-        "CREATE INDEX ON estabelecimentos (situacao_cadastral)",
-        "CREATE INDEX ON estabelecimentos (cnae_fiscal_principal)",
+    "rf_empresas": ["CREATE UNIQUE INDEX ON rf_empresas (cnpj_basico)"],
+    "rf_estabelecimentos": [
+        "CREATE UNIQUE INDEX ON rf_estabelecimentos (cnpj)",
+        "CREATE INDEX ON rf_estabelecimentos (uf)",
+        "CREATE INDEX ON rf_estabelecimentos (situacao_cadastral)",
+        "CREATE INDEX ON rf_estabelecimentos (cnae_fiscal_principal)",
     ],
-    "simples": ["CREATE UNIQUE INDEX ON simples (cnpj_basico)"],
-    "cnaes": ["CREATE UNIQUE INDEX ON cnaes (codigo)"],
-    "municipios": ["CREATE UNIQUE INDEX ON municipios (codigo)"],
+    "rf_simples": ["CREATE UNIQUE INDEX ON rf_simples (cnpj_basico)"],
+    "rf_cnaes": ["CREATE UNIQUE INDEX ON rf_cnaes (codigo)"],
+    "rf_municipios": ["CREATE UNIQUE INDEX ON rf_municipios (codigo)"],
 }
 
 
@@ -143,7 +144,7 @@ class Latin1ParaUtf8(io.RawIOBase):
 def criar_carga(cur, tabela: str, colunas: list[str]) -> None:
     cols = ", ".join(f"{c} text" for c in colunas)
     extra = ""
-    if tabela == "estabelecimentos":
+    if tabela == "rf_estabelecimentos":
         extra = (", cnpj text GENERATED ALWAYS AS "
                  "(cnpj_basico || cnpj_ordem || cnpj_dv) STORED")
     cur.execute(f"DROP TABLE IF EXISTS {tabela}_carga")
@@ -175,6 +176,83 @@ def trocar_tabela(cur, tabela: str) -> None:
         log(f"  índice: {ddl}")
         cur.execute(ddl)
     cur.execute(f"ANALYZE {tabela}")
+
+
+
+def montar_radar(cur) -> None:
+    """Monta a tabela `empresas` no formato do app Radar Empresarial.
+
+    Cruza as tabelas cruas rf_* e guarda só inaptas (04), suspensas (03)
+    e baixadas (08), preservando a marcação nao_contatar (LGPD) da carga
+    anterior.
+    """
+    log("radar: montando tabela empresas (inaptas, suspensas e baixadas)")
+    # Na primeira carga a tabela do app ainda não existe.
+    cur.execute("CREATE TABLE IF NOT EXISTS empresas "
+                "(cnpj text, nao_contatar boolean DEFAULT false)")
+    cur.execute("DROP TABLE IF EXISTS empresas_carga")
+    cur.execute("""
+        CREATE UNLOGGED TABLE empresas_carga AS
+        SELECT
+            est.cnpj,
+            emp.razao_social,
+            NULLIF(est.nome_fantasia, '') AS nome_fantasia,
+            CASE est.situacao_cadastral
+                WHEN '03' THEN 'SUSPENSA'
+                WHEN '04' THEN 'INAPTA'
+                WHEN '08' THEN 'BAIXADA'
+            END AS situacao,
+            CASE WHEN est.data_situacao_cadastral ~ '^[0-9]{8}$'
+                      AND est.data_situacao_cadastral <> '00000000'
+                 THEN to_date(est.data_situacao_cadastral, 'YYYYMMDD') END
+                AS data_situacao,
+            NULLIF(est.motivo_situacao_cadastral, '') AS motivo_situacao,
+            CASE WHEN est.data_inicio_atividade ~ '^[0-9]{8}$'
+                      AND est.data_inicio_atividade <> '00000000'
+                 THEN to_date(est.data_inicio_atividade, 'YYYYMMDD') END
+                AS data_abertura,
+            emp.natureza_juridica,
+            emp.porte,
+            COALESCE(sim.opcao_mei = 'S', false) AS is_mei,
+            est.cnae_fiscal_principal AS cnae_principal,
+            NULLIF(est.cnae_fiscal_secundaria, '') AS cnaes_secundarios,
+            NULLIF(concat_ws(', ',
+                NULLIF(concat_ws(' ', est.tipo_logradouro, est.logradouro), ''),
+                NULLIF(est.numero, ''),
+                NULLIF(est.complemento, ''),
+                NULLIF(est.bairro, '')), '') AS endereco,
+            mun.descricao AS municipio,
+            est.uf,
+            NULLIF(est.cep, '') AS cep,
+            NULLIF(concat(est.ddd_1, est.telefone_1), '') AS telefone,
+            NULLIF(est.correio_eletronico, '') AS email,
+            COALESCE(antiga.nao_contatar, false) AS nao_contatar,
+            'Receita Federal - Dados Abertos CNPJ' AS fonte,
+            now() AS atualizado_em
+        FROM rf_estabelecimentos est
+        JOIN rf_empresas emp ON emp.cnpj_basico = est.cnpj_basico
+        LEFT JOIN rf_simples sim ON sim.cnpj_basico = est.cnpj_basico
+        LEFT JOIN rf_municipios mun ON mun.codigo = est.municipio
+        LEFT JOIN empresas antiga ON antiga.cnpj = est.cnpj
+        WHERE est.situacao_cadastral IN ('03', '04', '08')
+    """)
+    cur.execute("SELECT count(*) FROM empresas_carga")
+    log(f"radar: {cur.fetchone()[0]:,} empresas inaptas/suspensas/baixadas")
+    cur.execute("DROP TABLE IF EXISTS empresas CASCADE")
+    cur.execute("ALTER TABLE empresas_carga RENAME TO empresas")
+    cur.execute("ALTER TABLE empresas SET LOGGED")
+    for ddl in [
+        "CREATE UNIQUE INDEX ON empresas (cnpj)",
+        "CREATE INDEX ON empresas (uf)",
+        "CREATE INDEX ON empresas (situacao)",
+        "CREATE INDEX ON empresas (is_mei)",
+        "CREATE INDEX ON empresas (municipio)",
+        "CREATE INDEX ON empresas (cnae_principal)",
+    ]:
+        log(f"  índice: {ddl}")
+        cur.execute(ddl)
+    cur.execute("ANALYZE empresas")
+    log("radar: tabela empresas pronta para o app")
 
 
 def main() -> int:
@@ -222,6 +300,12 @@ def main() -> int:
                 log(f"{tabela}: {linhas:,} linhas; trocando tabela e criando índices")
                 trocar_tabela(cur, tabela)
                 log(f"{tabela}: pronto")
+            necessarias = {"rf_empresas", "rf_estabelecimentos",
+                           "rf_simples", "rf_municipios"}
+            if necessarias.issubset(tabelas):
+                montar_radar(cur)
+            else:
+                log("radar: carga parcial, tabela empresas do app não foi remontada")
     finally:
         conn.close()
     log(f"ETL concluído (snapshot {mes}).")
