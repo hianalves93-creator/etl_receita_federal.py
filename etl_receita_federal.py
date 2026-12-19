@@ -347,7 +347,9 @@ def main() -> int:
               file=sys.stderr)
         return 1
     # Aceita só a URI, mesmo se o segredo tiver texto em volta dela
-    # (ex.: comando colado junto). Nunca imprime o valor.
+    # (ex.: comando colado junto) ou a linha tiver quebrado na colagem
+    # (espaço/quebra no meio). Nunca imprime o valor.
+    database_url = re.sub(r"\s+", "", database_url)
     achado = re.search(r"postgres(?:ql)?://\S+", database_url)
     if not achado:
         print("ERRO: DATABASE_URL não contém uma URI postgresql:// válida. "
