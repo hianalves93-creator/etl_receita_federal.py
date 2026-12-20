@@ -43,6 +43,7 @@ button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
   <div><label>Situação</label><select id="situacao"><option value="INAPTA,SUSPENSA">Inapta e suspensa</option><option value="INAPTA">Só inapta</option><option value="SUSPENSA">Só suspensa</option></select></div>
   <div><label>Enquadramento</label><select id="enq"><option value="">Todos</option><option value="mei">Só MEI</option><option value="simples">Só Simples Nacional</option><option value="nao_mei">Não MEI</option></select></div>
   <div><label>Porte</label><select id="porte"><option value="">Todos</option><option value="01">ME — Microempresa</option><option value="03">EPP — Pequeno Porte</option><option value="05">Demais</option></select></div>
+  <div><label>Setor</label><select id="setor"><option value="">Todos</option><option value="comercio">Comércio</option><option value="servicos">Serviços</option><option value="industria">Indústria</option><option value="construcao">Construção</option><option value="agro">Agropecuária</option></select></div>
   <div><label>Razão social ou CNPJ</label><input id="busca" placeholder="Digite para buscar"></div>
   <div class="check"><input type="checkbox" id="desde2022" checked><span>Apenas a partir de 2022</span></div>
   <div class="check"><input type="checkbox" id="ocultarNC" checked><span>Ocultar "não contatar"</span></div>
@@ -74,6 +75,8 @@ function params() {
   const mun = $("municipio").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   if (mun) p.set("municipio","ilike.*"+mun+"*");
   p.set("situacao","in.("+$("situacao").value+")");
+  const setor = {comercio:["4500000","4800000"],servicos:["4900000","9700000"],industria:["0500000","3400000"],construcao:["4100000","4400000"],agro:["0100000","0400000"]}[$("setor").value];
+  if (setor) { p.append("cnae_principal","gte."+setor[0]); p.append("cnae_principal","lt."+setor[1]); }
   const porte = $("porte").value;
   if (porte) p.set("porte","eq."+porte);
   const enq = $("enq").value;
