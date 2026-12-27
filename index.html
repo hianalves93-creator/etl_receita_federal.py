@@ -50,7 +50,7 @@ button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
   <div class="check"><input type="checkbox" id="ocultarNC" checked><span>Ocultar "não contatar"</span></div>
   <div class="acoes"><button id="buscar">Buscar</button><button class="sec" id="csv">Exportar CSV</button></div>
 </section>
-<div id="erro"></div>
+<div id="banco" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:15px">🟡 Conectando ao banco de dados…</div><div id="erro"></div>
 <p id="status">Carregando…</p>
 <div class="lista" id="lista"></div>
 <div class="pag"><button class="sec" id="ant">← Anterior</button><span id="paginfo"></span><button class="sec" id="prox">Próxima →</button></div>
@@ -104,7 +104,7 @@ async function buscar() {
     const cr = r.headers.get("content-range") || "";
     total = parseInt(cr.split("/")[1]) || 0;
     rows = await r.json();
-    render();
+    render(); $("banco").innerHTML="🟢 <b>Banco de dados conectado</b> · "+total.toLocaleString("pt-BR")+" empresas · atualizado agora às "+new Date().toLocaleTimeString("pt-BR");
   } catch(e) {
     $("status").textContent="";
     $("erro").style.display="block";
