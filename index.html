@@ -1,169 +1,402 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Radar Empresarial — Empresas Inaptas e Suspensas</title>
-<style>
-:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#22c55e;--warn:#f59e0b;--bad:#ef4444}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
-header{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
-header h1{font-size:20px;margin:0}header span{color:var(--mut);font-size:13px}
-main{max-width:1200px;margin:0 auto;padding:16px}
-.filtros{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
-input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--txt);font-size:14px}
-.check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);padding-top:22px}
-.check input{width:auto}
-button{background:var(--acc);color:#052e16;border:0;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px}
-button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
-.acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
-#status{margin:14px 2px;color:var(--mut);font-size:14px}
-#erro{display:none;background:#450a0a;border:1px solid var(--bad);padding:12px;border-radius:10px;margin:12px 0;font-size:14px}
-.lista{display:grid;gap:10px}
-.emp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.emp h3{margin:0 0 4px;font-size:15px}
-.meta{color:var(--mut);font-size:13px;line-height:1.5}
-.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;margin-right:6px}
-.INAPTA{background:#7f1d1d;color:#fecaca}.SUSPENSA{background:#78350f;color:#fde68a}
-.mei{background:#14532d;color:#bbf7d0}.simples{background:#1e3a8a;color:#bfdbfe}
-.emp .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.emp a,.emp button{font-size:13px;padding:7px 12px;border-radius:8px;text-decoration:none}
-.wa{background:#16a34a;color:#fff}
-.pag{display:flex;gap:10px;align-items:center;justify-content:center;margin:18px 0}
-@media(max-width:640px){header h1{font-size:17px}}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radar Empresarial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
 </head>
-<body>
-<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span></header>
-<main>
-<section class="filtros">
-  <div><label>UF</label><input id="uf" value="MA" maxlength="2" style="text-transform:uppercase"></div>
-  <div><label>Município (contém)</label><input id="municipio" placeholder="Ex.: São Luís"></div>
-  <div><label>Situação</label><select id="situacao"><option value="INAPTA,SUSPENSA">Inapta e suspensa</option><option value="INAPTA">Só inapta</option><option value="SUSPENSA">Só suspensa</option></select></div>
-  <div><label>Enquadramento</label><select id="enq"><option value="">Todos</option><option value="mei">Só MEI</option><option value="simples">Só Simples Nacional</option><option value="nao_mei">Não MEI</option></select></div>
-  <div><label>Porte</label><select id="porte"><option value="">Todos</option><option value="01">ME — Microempresa</option><option value="03">EPP — Pequeno Porte</option><option value="05">Demais</option></select></div>
-  <div><label>Setor</label><select id="setor"><option value="">Todos</option><option value="comercio">Comércio</option><option value="servicos">Serviços</option><option value="industria">Indústria</option><option value="construcao">Construção</option><option value="agro">Agropecuária</option></select></div>
-  <div><label>Razão social ou CNPJ</label><input id="busca" placeholder="Digite para buscar"></div>
-  <div class="check"><input type="checkbox" id="desde2022" checked><span>Apenas a partir de 2022</span></div>
-  <div class="check"><input type="checkbox" id="ocultarNC" checked><span>Ocultar "não contatar"</span></div>
-  <div class="acoes"><button id="buscar">Buscar</button><button class="sec" id="csv">Exportar CSV</button></div>
-</section>
-<div id="erro"></div>
-<p id="status">Carregando…</p>
-<div class="lista" id="lista"></div>
-<div class="pag"><button class="sec" id="ant">← Anterior</button><span id="paginfo"></span><button class="sec" id="prox">Próxima →</button></div>
-</main>
-<script>
-const CONFIG = {
-  supabaseUrl: "https://okzyurnqkdlcwzbdvdml.supabase.co",
-  supabaseAnonKey: "sb_publishable_7LGTH2W4ihswhbA0U-NtzQ_Tlqep5N7"
-};
-const PAGE = 50;
-let page = 0, total = 0, rows = [];
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmtCnpj = c => { c = String(c||"").replace(/\D/g,""); return c.length===14 ? c.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,"$1.$2.$3/$4-$5") : c; };
-const fmtData = d => d ? new Date(d+"T00:00:00").toLocaleDateString("pt-BR") : "—";
-const fone = t => String(t||"").replace(/\D/g,"");
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
 
-function params() {
-  const p = new URLSearchParams();
-  p.set("select","*");
-  const uf = $("uf").value.trim().toUpperCase();
-  if (uf) p.set("uf","eq."+uf);
-  const mun = $("municipio").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
-  if (mun) p.set("municipio","ilike.*"+mun+"*");
-  p.set("situacao","in.("+$("situacao").value+")");
-  const setor = {comercio:["4500000","4800000"],servicos:["4900000","9700000"],industria:["0500000","3400000"],construcao:["4100000","4400000"],agro:["0100000","0400000"]}[$("setor").value];
-  if (setor) { p.append("cnae_principal","gte."+setor[0]); p.append("cnae_principal","lt."+setor[1]); }
-  const porte = $("porte").value;
-  if (porte) p.set("porte","eq."+porte);
-  const enq = $("enq").value;
-  if (enq==="mei") p.set("is_mei","eq.true");
-  if (enq==="nao_mei") p.set("is_mei","eq.false");
-  if (enq==="simples") p.set("is_simples","eq.true");
-  if ($("desde2022").checked) p.set("data_situacao","gte.2022-01-01");
-  if ($("ocultarNC").checked) p.set("nao_contatar","eq.false");
-  const b = $("busca").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[(),*]/g,"");
-  if (b) p.set("or","(razao_social.ilike.*"+b+"*,cnpj.ilike.*"+b.replace(/\D/g,"")+"*)");
-  p.set("order","data_situacao.desc");
-  p.set("limit",PAGE); p.set("offset",page*PAGE);
-  return p;
-}
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Cabeçalho -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Radar Empresarial</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Pesquisa Nacional · Supabase PostgREST</p>
+      </div>
 
-async function buscar() {
-  $("erro").style.display="none";
-  $("status").textContent="Buscando…";
-  try {
-    const r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?"+params(), {
-      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+CONFIG.supabaseAnonKey, Prefer:"count=exact"}
-    });
-    if (!r.ok) throw new Error("Erro "+r.status+": "+(await r.text()).slice(0,200));
-    const cr = r.headers.get("content-range") || "";
-    total = parseInt(cr.split("/")[1]) || 0;
-    rows = await r.json();
-    render();
-  } catch(e) {
-    $("status").textContent="";
-    $("erro").style.display="block";
-    $("erro").textContent="Não foi possível buscar: "+e.message;
-  }
-}
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span> Conectando...
+        </span>
+        <button onclick="fetchEmpresas(0)" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition">
+          Sincronizar
+        </button>
+        <button onclick="exportCSV()" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition">
+          Exportar CSV
+        </button>
+      </div>
+    </header>
 
-function render() {
-  $("status").textContent = total.toLocaleString("pt-BR")+" empresas encontradas · mostrando "+rows.length+" nesta página";
-  $("paginfo").textContent = "Página "+(page+1)+" de "+Math.max(1,Math.ceil(total/PAGE)).toLocaleString("pt-BR");
-  $("ant").disabled = page===0;
-  $("prox").disabled = (page+1)*PAGE >= total;
-  $("lista").innerHTML = rows.map(e => {
-    const tel = fone(e.telefone);
-    const wa = tel.length>=10 ? '<a class="wa" target="_blank" href="https://wa.me/55'+tel+'">WhatsApp</a>' : "";
-    return '<article class="emp"><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
-      +'<div><span class="badge '+esc(e.situacao)+'">'+esc(e.situacao)+'</span>'
-      +(e.is_mei?'<span class="badge mei">MEI</span>':"")
-      +(e.is_simples?'<span class="badge simples">Simples</span>':"")
-      +(e.porte==='01'?'<span class="badge mei">ME</span>':e.porte==='03'?'<span class="badge simples">EPP</span>':"")+'</div>'
-      +'<div class="meta">CNPJ '+fmtCnpj(e.cnpj)+' · desde '+fmtData(e.data_situacao)+'<br>'
-      +esc([e.endereco,e.municipio,e.uf,e.cep].filter(Boolean).join(" · "))+'<br>'
-      +(e.telefone?"☎ "+esc(e.telefone)+"  ":"")+(e.email?"✉ "+esc(e.email):"")
-      +(e.cnae_principal?"<br>CNAE "+esc(e.cnae_principal):"")+'</div>'
-      +'<div class="row">'+wa+'<button class="sec" onclick="naoContatar(\''+esc(e.cnpj)+'\',this)">Não contatar</button></div></article>';
-  }).join("") || '<p class="meta">Nenhuma empresa com esses filtros.</p>';
-}
+    <!-- Alerta de Erro -->
+    <div id="errorBox" class="hidden mb-4 p-4 rounded-xl border border-red-300 bg-red-50 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200 text-sm"></div>
 
-async function naoContatar(cnpj, btn) {
-  btn.disabled = true; btn.textContent = "Salvando…";
-  try {
-    const r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?cnpj=eq."+encodeURIComponent(cnpj), {
-      method:"PATCH",
-      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+CONFIG.supabaseAnonKey,
-               "Content-Type":"application/json", Prefer:"return=minimal"},
-      body: JSON.stringify({nao_contatar:true})
-    });
-    if (!r.ok) throw new Error(r.status);
-    btn.textContent = "Marcado ✓";
-    btn.closest(".emp").style.opacity = .45;
-  } catch(e) {
-    btn.disabled = false; btn.textContent = "Não contatar";
-    alert("Não foi possível salvar a marcação (erro "+e.message+").");
-  }
-}
+    <!-- Filtros -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 mb-6 shadow-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">UF</label>
+          <select id="filtroUf" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="">Todas</option>
+            <option value="AC">AC</option><option value="AL">AL</option><option value="AP">AP</option>
+            <option value="AM">AM</option><option value="BA">BA</option><option value="CE">CE</option>
+            <option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option>
+            <option value="MA" selected>MA</option><option value="MT">MT</option><option value="MS">MS</option>
+            <option value="MG">MG</option><option value="PA">PA</option><option value="PB">PB</option>
+            <option value="PR">PR</option><option value="PE">PE</option><option value="PI">PI</option>
+            <option value="RJ">RJ</option><option value="RN">RN</option><option value="RS">RS</option>
+            <option value="RO">RO</option><option value="RR">RR</option><option value="SC">SC</option>
+            <option value="SP">SP</option><option value="SE">SE</option><option value="TO">TO</option>
+          </select>
+        </div>
 
-$("csv").onclick = () => {
-  if (!rows.length) return alert("Busque primeiro.");
-  const cols = Object.keys(rows[0]);
-  const csv = [cols.join(";")].concat(rows.map(r => cols.map(c => '"'+String(r[c]??"").replace(/"/g,'""')+'"').join(";"))).join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));
-  a.download = "radar-empresas.csv"; a.click();
-};
-$("buscar").onclick = () => { page=0; buscar(); };
-$("ant").onclick = () => { if(page>0){page--;buscar();} };
-$("prox").onclick = () => { if((page+1)*PAGE<total){page++;buscar();} };
-document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown",e=>{if(e.key==="Enter"){$("buscar").click();}}));
-buscar();
-</script>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Município</label>
+          <input id="filtroMunicipio" type="text" placeholder="Ex: SAO LUIS" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm uppercase" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Situação Cadastral</label>
+          <select id="filtroSituacao" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="INAPTA,SUSPENSA">INAPTA e SUSPENSA</option>
+            <option value="INAPTA">Apenas INAPTA</option>
+            <option value="SUSPENSA">Apenas SUSPENSA</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Enquadramento</label>
+          <select id="filtroRegime" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="TODOS">Todos os regimes</option>
+            <option value="MEI">Apenas MEI</option>
+            <option value="SIMPLES_NAO_MEI">Simples Nacional (não-MEI)</option>
+            <option value="SIMPLES_TODOS">Simples Nacional (inclui MEI)</option>
+            <option value="NAO_SIMPLES">Fora do Simples</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Porte</label>
+          <select id="filtroPorte" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            <option value="TODOS">Todos os portes</option>
+            <option value="ME">Apenas ME</option>
+            <option value="EPP">Apenas EPP</option>
+            <option value="ME_EPP">ME e EPP juntas</option>
+            <option value="DEMAIS">Demais portes</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Buscar CNPJ / Razão Social</label>
+          <input id="filtroBusca" type="text" placeholder="Digite para buscar..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex flex-wrap items-center gap-4 text-sm">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="filtroData2022" type="checkbox" checked class="rounded text-blue-600" />
+            <span>Apenas a partir de 2022-01-01</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="filtroLgpd" type="checkbox" checked class="rounded text-blue-600" />
+            <span>Ocultar marcadas como Não Contatar (LGPD)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="filtroTelefone" type="checkbox" checked class="rounded text-emerald-600" />
+            <span>Apenas com Telefone / WhatsApp</span>
+          </label>
+        </div>
+        <button onclick="fetchEmpresas(0)" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 transition">
+          Aplicar Filtros
+        </button>
+      </div>
+    </section>
+
+    <!-- Tabela -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-sm">
+        <span id="totalInfo" class="text-slate-500 dark:text-slate-400">Carregando...</span>
+        <div class="flex items-center gap-2">
+          <button id="btnPrev" onclick="mudarPagina(-1)" class="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40">Anterior</button>
+          <span id="pageInfo" class="text-xs font-medium px-2">Pág. 1</span>
+          <button id="btnNext" onclick="mudarPagina(1)" class="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40">Próxima</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 dark:bg-slate-800/70 text-xs uppercase text-slate-600 dark:text-slate-300">
+            <tr>
+              <th class="px-4 py-3">CNPJ</th>
+              <th class="px-4 py-3">Razão Social</th>
+              <th class="px-4 py-3">Situação</th>
+              <th class="px-4 py-3">Data</th>
+              <th class="px-4 py-3">Regime</th>
+              <th class="px-4 py-3">Porte</th>
+              <th class="px-4 py-3">Município/UF</th>
+              <th class="px-4 py-3 text-center">WhatsApp</th>
+              <th class="px-4 py-3 text-center">LGPD</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyEmpresas" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Botão Tema Claro/Escuro -->
+  <button onclick="toggleTheme()" title="Alternar Modo Claro/Escuro"
+    class="fixed bottom-5 right-5 w-11 h-11 rounded-full shadow-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 flex items-center justify-center text-lg hover:scale-105 transition">
+    <span id="themeIcon">🌙</span>
+  </button>
+
+  <script>
+    const SUPABASE_URL = 'https://okzyurnqkdlcwzbdvdml.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_7LGTH2W4ihswhbA0U-NtzQ_Tlqep5N7';
+    const PAGE_SIZE = 50;
+
+    let currentPage = 0;
+    let totalRecords = 0;
+    let currentRows = [];
+
+    function initTheme() {
+      const saved = localStorage.getItem('radar_theme');
+      const isDark = saved === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('radar_theme', isDark ? 'dark' : 'light');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+    }
+
+    function setStatus(ok, text) {
+      const el = document.getElementById('statusBadge');
+      if (ok) {
+        el.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${text}`;
+      } else {
+        el.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span> ${text}`;
+      }
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      if (!msg) { box.classList.add('hidden'); box.textContent = ''; return; }
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function formatCnpj(v) {
+      const d = String(v || '').replace(/\D/g, '').padStart(14, '0');
+      if (d.length !== 14) return v || '';
+      return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    }
+
+    function formatPorte(p) {
+      if (p === '01' || p === 'ME') return 'ME';
+      if (p === '03' || p === 'EPP') return 'EPP';
+      return p || '-';
+    }
+
+    function buildQuery(page) {
+      const params = new URLSearchParams();
+      params.set('select', 'cnpj,razao_social,nome_fantasia,situacao,data_situacao,motivo_situacao,data_abertura,natureza_juridica,porte,is_mei,is_simples,cnae_principal,municipio,uf,telefone,email,nao_contatar');
+      params.set('situacao', 'neq.BAIXADA');
+
+      const uf = document.getElementById('filtroUf').value;
+      if (uf) params.set('uf', `eq.${uf}`);
+
+      const municipio = document.getElementById('filtroMunicipio').value.trim().toUpperCase();
+      if (municipio) params.set('municipio', `eq.${municipio}`);
+
+      const situacao = document.getElementById('filtroSituacao').value;
+      if (situacao.includes(',')) {
+        params.set('situacao', `in.(${situacao})`);
+      } else if (situacao) {
+        params.set('situacao', `eq.${situacao}`);
+      }
+
+      const regime = document.getElementById('filtroRegime').value;
+      if (regime === 'MEI') {
+        params.set('is_mei', 'eq.true');
+      } else if (regime === 'SIMPLES_NAO_MEI') {
+        params.set('is_simples', 'eq.true');
+        params.set('is_mei', 'eq.false');
+      } else if (regime === 'SIMPLES_TODOS') {
+        params.set('is_simples', 'eq.true');
+      } else if (regime === 'NAO_SIMPLES') {
+        params.set('is_simples', 'eq.false');
+        params.set('is_mei', 'eq.false');
+      }
+
+      const porte = document.getElementById('filtroPorte').value;
+      if (porte === 'ME') params.set('porte', 'in.(ME,01)');
+      else if (porte === 'EPP') params.set('porte', 'in.(EPP,03)');
+      else if (porte === 'ME_EPP') params.set('porte', 'in.(ME,EPP,01,03)');
+      else if (porte === 'DEMAIS') params.set('porte', 'not.in.(ME,EPP,01,03)');
+
+      const busca = document.getElementById('filtroBusca').value.trim();
+      if (busca) params.set('or', `(razao_social.ilike.*${busca}*,cnpj.ilike.*${busca}*)`);
+
+      if (document.getElementById('filtroData2022').checked) {
+        params.set('data_situacao', 'gte.2022-01-01');
+      }
+
+      if (document.getElementById('filtroLgpd').checked) {
+        params.set('nao_contatar', 'eq.false');
+      }
+
+      if (document.getElementById('filtroTelefone').checked) {
+        params.set('telefone', 'not.is.null');
+        params.append('telefone', 'neq.');
+      }
+
+      params.set('order', 'data_situacao.desc');
+      params.set('limit', String(PAGE_SIZE));
+      params.set('offset', String(page * PAGE_SIZE));
+      return params.toString();
+    }
+
+    async function fetchEmpresas(page = 0) {
+      currentPage = page;
+      showError('');
+      const tbody = document.getElementById('tbodyEmpresas');
+      tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">Carregando empresas...</td></tr>';
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/empresas?${buildQuery(page)}`, {
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            Prefer: 'count=exact'
+          }
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Erro ${res.status}: ${errText}`);
+        }
+
+        const contentRange = res.headers.get('content-range') || '';
+        const match = contentRange.match(/\/(\d+|\*)/);
+        totalRecords = match && match[1] !== '*' ? Number(match[1]) : 0;
+
+        currentRows = await res.json();
+        setStatus(true, 'Supabase Conectado');
+        renderTable(currentRows);
+      } catch (err) {
+        setStatus(false, 'Erro na Conexão');
+        showError(err.message);
+        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-red-500">Falha ao carregar os dados.</td></tr>';
+      }
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById('tbodyEmpresas');
+      const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+      document.getElementById('totalInfo').textContent = `${totalRecords.toLocaleString('pt-BR')} empresa(s) encontrada(s)`;
+      document.getElementById('pageInfo').textContent = `Pág. ${currentPage + 1} de ${totalPages}`;
+      document.getElementById('btnPrev').disabled = currentPage <= 0;
+      document.getElementById('btnNext').disabled = (currentPage + 1) >= totalPages;
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">Nenhuma empresa encontrada com esses filtros.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const telDigits = String(r.telefone || '').replace(/\D/g, '');
+        const hasPhone = telDigits.length >= 10;
+
+        const msg = r.is_mei
+          ? encodeURIComponent(`Olá, tudo bem? Sou Hian Alves, trabalho com regularização de MEI e pequenas empresas. Vi nos dados públicos da Receita Federal que o CNPJ da ${r.razao_social} está como ${r.situacao}. Geralmente isso acontece por alguma declaração em aberto ou guia atrasada, e costuma ter solução simples. Você já está acompanhando essa situação ou gostaria que eu verificasse o que precisa ser feito para regularizar?`)
+          : encodeURIComponent(`Olá, tudo bem? Meu nome é Hian Alves, atuo com regularização e apoio empresarial aqui em São Luís. Ao consultar a base pública da Receita Federal, identifiquei que a empresa ${r.razao_social} consta atualmente com a situação cadastral ${r.situacao}. Como essa pendência pode restringir a emissão de notas fiscais ou movimentações bancárias, entrei em contato para saber se vocês já estão cuidando da regularização (ou baixa) ou se gostariam de um diagnóstico inicial sem compromisso para entender o que está pendente.`);
+
+        const waHref = `https://wa.me/55${telDigits}?text=${msg}`;
+
+        let regimeLabel = 'Não Optante';
+        let regimeCls = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        if (r.is_mei) {
+          regimeLabel = 'MEI';
+          regimeCls = 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300';
+        } else if (r.is_simples) {
+          regimeLabel = 'Simples';
+          regimeCls = 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
+        }
+
+        const waBtn = (!hasPhone || r.nao_contatar)
+          ? `<button disabled title="${r.nao_contatar ? 'Bloqueado (LGPD)' : 'Sem telefone'}" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed">💬</button>`
+          : `<a href="${waHref}" target="_blank" rel="noopener" title="Enviar mensagem pronta no WhatsApp" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white transition">💬</a>`;
+
+        const lgpdBtn = `<button onclick="toggleLgpd('${r.cnpj}', ${!!r.nao_contatar})" class="px-2.5 py-1 rounded text-xs font-medium ${r.nao_contatar ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}">${r.nao_contatar ? 'Bloqueada' : 'Marcar'}</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">${formatCnpj(r.cnpj)}</td>
+            <td class="px-4 py-3 max-w-xs truncate font-medium" title="${r.razao_social || ''}">${r.razao_social || '-'}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium ${r.situacao === 'INAPTA' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300'}">${r.situacao || '-'}</span></td>
+            <td class="px-4 py-3 text-xs whitespace-nowrap">${r.data_situacao || '-'}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium ${regimeCls}">${regimeLabel}</span></td>
+            <td class="px-4 py-3 text-xs">${formatPorte(r.porte)}</td>
+            <td class="px-4 py-3 text-xs whitespace-nowrap">${r.municipio || '-'} / ${r.uf || '-'}</td>
+            <td class="px-4 py-3 text-center">${waBtn}</td>
+            <td class="px-4 py-3 text-center">${lgpdBtn}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function mudarPagina(delta) {
+      const next = currentPage + delta;
+      if (next >= 0) fetchEmpresas(next);
+    }
+
+    async function toggleLgpd(cnpj, atual) {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/empresas?cnpj=eq.${encodeURIComponent(cnpj)}`, {
+          method: 'PATCH',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ nao_contatar: !atual })
+        });
+        if (!res.ok) throw new Error(`Erro ao atualizar LGPD (${res.status})`);
+        fetchEmpresas(currentPage);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function exportCSV() {
+      if (!currentRows.length) return;
+      const headers = ['CNPJ', 'Razão Social', 'Situação', 'Data Situação', 'MEI', 'Simples', 'Porte', 'Município', 'UF', 'Telefone', 'Email'];
+      const lines = currentRows.map(r => [
+        r.cnpj, r.razao_social, r.situacao, r.data_situacao,
+        r.is_mei ? 'SIM' : 'NAO', r.is_simples ? 'SIM' : 'NAO',
+        formatPorte(r.porte), r.municipio, r.uf, r.telefone || '', r.email || ''
+      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
+
+      const csv = '\uFEFF' + [headers.join(';'), ...lines].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `radar_empresarial_p${currentPage + 1}.csv`;
+      a.click();
+    }
+
+    initTheme();
+    fetchEmpresas(0);
+  </script>
 </body>
 </html>
