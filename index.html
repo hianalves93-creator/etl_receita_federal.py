@@ -33,7 +33,7 @@
     </header>
 
     <!-- Alerta de Erro -->
-    <div id="errorBox" class="hidden mb-4 p-4 rounded-xl border border-red-300 bg-red-50 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200 text-sm"></div>
+    <div id="errorBox" class="hidden mb-4 p-4 rounded-xl border border-red-300 bg-red-50 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200 text-sm whitespace-pre-wrap"></div>
 
     <!-- Filtros -->
     <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 mb-6 shadow-sm">
@@ -177,7 +177,6 @@
     const PAGE_SIZE = 50;
 
     let currentPage = 0;
-    let totalRecords = 0;
     let currentRows = [];
 
     function initTheme() {
@@ -249,7 +248,7 @@
 
     function buildQuery(page) {
       const parts = [
-        'select=cnpj,razao_social,nome_fantasia,situacao,data_situacao,motivo_situacao,data_abertura,natureza_juridica,porte,is_mei,is_simples,cnae_principal,municipio,uf,telefone,email,nao_contatar'
+        'select=cnpj,razao_social,situacao,data_situacao,porte,is_mei,is_simples,cnae_principal,municipio,uf,telefone,email,nao_contatar'
       ];
 
       const uf = document.getElementById('filtroUf').value;
@@ -316,14 +315,15 @@
       tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">Carregando empresas...</td></tr>';
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
 
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/empresas?${buildQuery(page)}`, {
+        const url = `${SUPABASE_URL}/rest/v1/empresas?${buildQuery(page)}`;
+        const res = await fetch(url, {
           headers: {
             apikey: SUPABASE_KEY,
             Authorization: `Bearer ${SUPABASE_KEY}`,
-            Prefer: 'count=estimated'
+            Prefer: 'count=none'
           },
           signal: controller.signal
         });
@@ -331,12 +331,8 @@
 
         if (!res.ok) {
           const errText = await res.text();
-          throw new Error(`Erro ${res.status}: ${errText}`);
+          throw new Error(`HTTP ${res.status}: ${errText}`);
         }
-
-        const contentRange = res.headers.get('content-range') || '';
-        const match = contentRange.match(/\/(\d+|\*)/);
-        totalRecords = match && match[1] !== '*' ? Number(match[1]) : 0;
 
         currentRows = await res.json();
         setStatus('ok', 'Supabase Conectado');
@@ -344,11 +340,11 @@
       } catch (err) {
         clearTimeout(timeoutId);
         const msg = err.name === 'AbortError'
-          ? 'Tempo esgotado (15s) ao consultar o Supabase. Se o ETL estiver rodando agora, aguarde alguns minutos e clique em Sincronizar.'
-          : err.message;
+          ? 'Tempo esgotado (12s) ao consultar o Supabase.\nVerifique no SQL Editor se o índice foi criado e se o projeto não está pausado.'
+          : `Falha na conexão: ${err.message}`;
         setStatus('error', 'Erro na Conexão');
         showError(msg);
-        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-red-500">Falha ao carregar os dados.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-red-500">Falha ao carregar os dados. Veja o aviso em vermelho acima.</td></tr>';
       }
     }
 
@@ -367,16 +363,13 @@
       const tbody = document.getElementById('tbodyEmpresas');
       const visibleRows = getFilteredRows();
 
-      const totalPages = totalRecords > 0 ? Math.max(1, Math.ceil(totalRecords / PAGE_SIZE)) : 1;
-      document.getElementById('totalInfo').textContent = totalRecords > 0
-        ? `${visibleRows.length} exibida(s) nesta página · ~${totalRecords.toLocaleString('pt-BR')} no banco`
-        : `${visibleRows.length} exibida(s) nesta página`;
-      document.getElementById('pageInfo').textContent = `Pág. ${currentPage + 1} de ${totalPages}`;
+      document.getElementById('totalInfo').textContent = `${visibleRows.length} exibida(s) nesta página (de ${currentRows.length} carregadas)`;
+      document.getElementById('pageInfo').textContent = `Pág. ${currentPage + 1}`;
       document.getElementById('btnPrev').disabled = currentPage <= 0;
       document.getElementById('btnNext').disabled = currentRows.length < PAGE_SIZE;
 
       if (!visibleRows.length) {
-        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">Nenhuma empresa encontrada com esse nicho/filtros nesta página. Tente avançar a página ou alterar o filtro de nicho.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">Nenhuma empresa encontrada com esse nicho/filtros nesta página. Tente avançar a página ou alterar os filtros.</td></tr>';
         return;
       }
 
