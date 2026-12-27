@@ -110,6 +110,10 @@
             <input id="filtroTelefone" type="checkbox" checked class="rounded text-emerald-600" />
             <span>Apenas com Telefone / WhatsApp</span>
           </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="filtroApenasCelular" type="checkbox" checked class="rounded text-emerald-600" onchange="renderTable(currentRows)" />
+            <span>Apenas celulares (11 dígitos)</span>
+          </label>
         </div>
         <button onclick="fetchEmpresas(0)" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 transition">
           Aplicar Filtros
@@ -119,7 +123,7 @@
 
     <!-- Tabela -->
     <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-sm">
         <span id="totalInfo" class="text-slate-500 dark:text-slate-400">Carregando...</span>
         <div class="flex items-center gap-2">
           <button id="btnPrev" onclick="mudarPagina(-1)" class="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40">Anterior</button>
@@ -205,6 +209,17 @@
       if (p === '01' || p === 'ME') return 'ME';
       if (p === '03' || p === 'EPP') return 'EPP';
       return p || '-';
+    }
+
+    function isCelularValido(telefone) {
+      const digits = String(telefone || '').replace(/\D/g, '');
+      const semDdi = (digits.length === 13 && digits.startsWith('55')) ? digits.slice(2) : digits;
+      return semDdi.length === 11 && semDdi[2] === '9';
+    }
+
+    function getTelefoneLimpo(telefone) {
+      const digits = String(telefone || '').replace(/\D/g, '');
+      return (digits.length === 13 && digits.startsWith('55')) ? digits.slice(2) : digits;
     }
 
     function buildQuery(page) {
@@ -302,19 +317,24 @@
 
     function renderTable(rows) {
       const tbody = document.getElementById('tbodyEmpresas');
+      const apenasCelular = document.getElementById('filtroApenasCelular').checked;
+      const visibleRows = apenasCelular ? rows.filter(r => isCelularValido(r.telefone)) : rows;
+
       const totalPages = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
-      document.getElementById('totalInfo').textContent = `${totalRecords.toLocaleString('pt-BR')} empresa(s) encontrada(s)`;
+      document.getElementById('totalInfo').textContent = apenasCelular
+        ? `${visibleRows.length} celular(es) nesta página · ${totalRecords.toLocaleString('pt-BR')} no banco`
+        : `${totalRecords.toLocaleString('pt-BR')} empresa(s) encontrada(s)`;
       document.getElementById('pageInfo').textContent = `Pág. ${currentPage + 1} de ${totalPages}`;
       document.getElementById('btnPrev').disabled = currentPage <= 0;
       document.getElementById('btnNext').disabled = (currentPage + 1) >= totalPages;
 
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">Nenhuma empresa encontrada com esses filtros.</td></tr>';
+      if (!visibleRows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">${apenasCelular ? 'Nenhum celular (11 dígitos) encontrado nesta página. Tente avançar a página ou desmarcar "Apenas celulares".' : 'Nenhuma empresa encontrada com esses filtros.'}</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = rows.map(r => {
-        const telDigits = String(r.telefone || '').replace(/\D/g, '');
+      tbody.innerHTML = visibleRows.map(r => {
+        const telDigits = getTelefoneLimpo(r.telefone);
         const hasPhone = telDigits.length >= 10;
 
         const msg = r.is_mei
@@ -335,7 +355,7 @@
 
         const waBtn = (!hasPhone || r.nao_contatar)
           ? `<button disabled title="${r.nao_contatar ? 'Bloqueado (LGPD)' : 'Sem telefone'}" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed">💬</button>`
-          : `<a href="${waHref}" target="_blank" rel="noopener" title="Enviar mensagem pronta no WhatsApp" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white transition">💬</a>`;
+          : `<a href="${waHref}" target="_blank" rel="noopener" title="Enviar mensagem pronta no WhatsApp (${telDigits})" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white transition">💬</a>`;
 
         const lgpdBtn = `<button onclick="toggleLgpd('${r.cnpj}', ${!!r.nao_contatar})" class="px-2.5 py-1 rounded text-xs font-medium ${r.nao_contatar ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}">${r.nao_contatar ? 'Bloqueada' : 'Marcar'}</button>`;
 
@@ -379,9 +399,11 @@
     }
 
     function exportCSV() {
-      if (!currentRows.length) return;
+      const apenasCelular = document.getElementById('filtroApenasCelular').checked;
+      const exportRows = apenasCelular ? currentRows.filter(r => isCelularValido(r.telefone)) : currentRows;
+      if (!exportRows.length) return;
       const headers = ['CNPJ', 'Razão Social', 'Situação', 'Data Situação', 'MEI', 'Simples', 'Porte', 'Município', 'UF', 'Telefone', 'Email'];
-      const lines = currentRows.map(r => [
+      const lines = exportRows.map(r => [
         r.cnpj, r.razao_social, r.situacao, r.data_situacao,
         r.is_mei ? 'SIM' : 'NAO', r.is_simples ? 'SIM' : 'NAO',
         formatPorte(r.porte), r.municipio, r.uf, r.telefone || '', r.email || ''
