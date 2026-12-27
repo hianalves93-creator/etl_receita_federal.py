@@ -193,11 +193,14 @@
       document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
     }
 
-    function setStatus(ok, text) {
+    function setStatus(type, text) {
       const el = document.getElementById('statusBadge');
-      if (ok) {
+      if (type === 'ok') {
         el.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
         el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${text}`;
+      } else if (type === 'loading') {
+        el.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> ${text}`;
       } else {
         el.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300';
         el.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span> ${text}`;
@@ -229,4 +232,242 @@
 
       if (div >= 45 && div <= 47) return { key: 'COMERCIO', label: 'Comércios', cls: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300' };
       if (div >= 49 && div <= 53) return { key: 'TRANSPORTE', label: 'Transporte', cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300' };
-      if
+      if (div >= 86 && div <= 88) return { key: 'SAUDE', label: 'Saúde', cls: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' };
+      return { key: 'SERVICOS', label: 'Serviços', cls: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300' };
+    }
+
+    function isCelularValido(telefone) {
+      const digits = String(telefone || '').replace(/\D/g, '');
+      const semDdi = (digits.length === 13 && digits.startsWith('55')) ? digits.slice(2) : digits;
+      return semDdi.length === 11 && semDdi[2] === '9';
+    }
+
+    function getTelefoneLimpo(telefone) {
+      const digits = String(telefone || '').replace(/\D/g, '');
+      return (digits.length === 13 && digits.startsWith('55')) ? digits.slice(2) : digits;
+    }
+
+    function buildQuery(page) {
+      const parts = [
+        'select=cnpj,razao_social,nome_fantasia,situacao,data_situacao,motivo_situacao,data_abertura,natureza_juridica,porte,is_mei,is_simples,cnae_principal,municipio,uf,telefone,email,nao_contatar'
+      ];
+
+      const uf = document.getElementById('filtroUf').value;
+      if (uf) parts.push(`uf=eq.${encodeURIComponent(uf)}`);
+
+      const municipio = document.getElementById('filtroMunicipio').value.trim().toUpperCase();
+      if (municipio) parts.push(`municipio=eq.${encodeURIComponent(municipio)}`);
+
+      const situacao = document.getElementById('filtroSituacao').value;
+      if (situacao.includes(',')) {
+        parts.push(`situacao=in.(${situacao})`);
+      } else if (situacao) {
+        parts.push(`situacao=eq.${encodeURIComponent(situacao)}`);
+      } else {
+        parts.push('situacao=neq.BAIXADA');
+      }
+
+      const regime = document.getElementById('filtroRegime').value;
+      if (regime === 'MEI') {
+        parts.push('is_mei=eq.true');
+      } else if (regime === 'SIMPLES_NAO_MEI') {
+        parts.push('is_simples=eq.true', 'is_mei=eq.false');
+      } else if (regime === 'SIMPLES_TODOS') {
+        parts.push('is_simples=eq.true');
+      } else if (regime === 'NAO_SIMPLES') {
+        parts.push('is_simples=eq.false', 'is_mei=eq.false');
+      }
+
+      const porte = document.getElementById('filtroPorte').value;
+      if (porte === 'ME') parts.push('porte=in.(ME,01)');
+      else if (porte === 'EPP') parts.push('porte=in.(EPP,03)');
+      else if (porte === 'ME_EPP') parts.push('porte=in.(ME,EPP,01,03)');
+      else if (porte === 'DEMAIS') parts.push('porte=not.in.(ME,EPP,01,03)');
+
+      const busca = document.getElementById('filtroBusca').value.trim();
+      if (busca) {
+        const b = encodeURIComponent(`*${busca}*`);
+        parts.push(`or=(razao_social.ilike.${b},cnpj.ilike.${b})`);
+      }
+
+      if (document.getElementById('filtroData2022').checked) {
+        parts.push('data_situacao=gte.2022-01-01');
+      }
+
+      if (document.getElementById('filtroLgpd').checked) {
+        parts.push('nao_contatar=eq.false');
+      }
+
+      if (document.getElementById('filtroTelefone').checked) {
+        parts.push('and=(telefone.not.is.null,telefone.neq.)');
+      }
+
+      parts.push('order=data_situacao.desc');
+      parts.push(`limit=${PAGE_SIZE}`);
+      parts.push(`offset=${page * PAGE_SIZE}`);
+      return parts.join('&');
+    }
+
+    async function fetchEmpresas(page = 0) {
+      currentPage = page;
+      showError('');
+      setStatus('loading', 'Conectando...');
+      const tbody = document.getElementById('tbodyEmpresas');
+      tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">Carregando empresas...</td></tr>';
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/empresas?${buildQuery(page)}`, {
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            Prefer: 'count=estimated'
+          },
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Erro ${res.status}: ${errText}`);
+        }
+
+        const contentRange = res.headers.get('content-range') || '';
+        const match = contentRange.match(/\/(\d+|\*)/);
+        totalRecords = match && match[1] !== '*' ? Number(match[1]) : 0;
+
+        currentRows = await res.json();
+        setStatus('ok', 'Supabase Conectado');
+        renderTable(currentRows);
+      } catch (err) {
+        clearTimeout(timeoutId);
+        const msg = err.name === 'AbortError'
+          ? 'Tempo esgotado (15s) ao consultar o Supabase. Se o ETL estiver rodando agora, aguarde alguns minutos e clique em Sincronizar.'
+          : err.message;
+        setStatus('error', 'Erro na Conexão');
+        showError(msg);
+        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-red-500">Falha ao carregar os dados.</td></tr>';
+      }
+    }
+
+    function getFilteredRows() {
+      const apenasCelular = document.getElementById('filtroApenasCelular').checked;
+      const nichoSelecionado = document.getElementById('filtroNicho').value;
+
+      return currentRows.filter(r => {
+        if (apenasCelular && !isCelularValido(r.telefone)) return false;
+        if (nichoSelecionado !== 'TODOS' && classificarNicho(r.cnae_principal).key !== nichoSelecionado) return false;
+        return true;
+      });
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById('tbodyEmpresas');
+      const visibleRows = getFilteredRows();
+
+      const totalPages = totalRecords > 0 ? Math.max(1, Math.ceil(totalRecords / PAGE_SIZE)) : 1;
+      document.getElementById('totalInfo').textContent = totalRecords > 0
+        ? `${visibleRows.length} exibida(s) nesta página · ~${totalRecords.toLocaleString('pt-BR')} no banco`
+        : `${visibleRows.length} exibida(s) nesta página`;
+      document.getElementById('pageInfo').textContent = `Pág. ${currentPage + 1} de ${totalPages}`;
+      document.getElementById('btnPrev').disabled = currentPage <= 0;
+      document.getElementById('btnNext').disabled = currentRows.length < PAGE_SIZE;
+
+      if (!visibleRows.length) {
+        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">Nenhuma empresa encontrada com esse nicho/filtros nesta página. Tente avançar a página ou alterar o filtro de nicho.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = visibleRows.map(r => {
+        const telDigits = getTelefoneLimpo(r.telefone);
+        const hasPhone = telDigits.length >= 10;
+        const nicho = classificarNicho(r.cnae_principal);
+
+        const msg = r.is_mei
+          ? encodeURIComponent(`Olá, tudo bem? Sou Hian Alves, trabalho com regularização de MEI e pequenas empresas. Vi nos dados públicos da Receita Federal que o CNPJ da ${r.razao_social} está como ${r.situacao}. Geralmente isso acontece por alguma declaração em aberto ou guia atrasada, e costuma ter solução simples. Você já está acompanhando essa situação ou gostaria que eu verificasse o que precisa ser feito para regularizar?`)
+          : encodeURIComponent(`Olá, tudo bem? Meu nome é Hian Alves, atuo com regularização e apoio empresarial aqui em São Luís. Ao consultar a base pública da Receita Federal, identifiquei que a empresa ${r.razao_social} consta atualmente com a situação cadastral ${r.situacao}. Como essa pendência pode restringir a emissão de notas fiscais ou movimentações bancárias, entrei em contato para saber se vocês já estão cuidando da regularização (ou baixa) ou se gostariam de um diagnóstico inicial sem compromisso para entender o que está pendente.`);
+
+        const waHref = `https://wa.me/55${telDigits}?text=${msg}`;
+
+        let regimeLabel = 'Não Optante';
+        let regimeCls = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        if (r.is_mei) {
+          regimeLabel = 'MEI';
+          regimeCls = 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300';
+        } else if (r.is_simples) {
+          regimeLabel = 'Simples';
+          regimeCls = 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
+        }
+
+        const waBtn = (!hasPhone || r.nao_contatar)
+          ? `<button disabled title="${r.nao_contatar ? 'Bloqueado (LGPD)' : 'Sem telefone'}" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed">💬</button>`
+          : `<a href="${waHref}" target="_blank" rel="noopener" title="Enviar mensagem pronta no WhatsApp (${telDigits})" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white transition">💬</a>`;
+
+        const lgpdBtn = `<button onclick="toggleLgpd('${r.cnpj}', ${!!r.nao_contatar})" class="px-2.5 py-1 rounded text-xs font-medium ${r.nao_contatar ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}">${r.nao_contatar ? 'Bloqueada' : 'Marcar'}</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">${formatCnpj(r.cnpj)}</td>
+            <td class="px-4 py-3 max-w-xs truncate font-medium" title="${r.razao_social || ''}">${r.razao_social || '-'}</td>
+            <td class="px-4 py-3 whitespace-nowrap"><span title="CNAE: ${r.cnae_principal || 'N/A'}" class="px-2 py-0.5 rounded text-xs font-medium ${nicho.cls}">${nicho.label}</span></td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium ${r.situacao === 'INAPTA' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300'}">${r.situacao || '-'}</span></td>
+            <td class="px-4 py-3 text-xs whitespace-nowrap">${r.data_situacao || '-'}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-medium ${regimeCls}">${regimeLabel}</span></td>
+            <td class="px-4 py-3 text-xs">${formatPorte(r.porte)}</td>
+            <td class="px-4 py-3 text-xs whitespace-nowrap">${r.municipio || '-'} / ${r.uf || '-'}</td>
+            <td class="px-4 py-3 text-center">${waBtn}</td>
+            <td class="px-4 py-3 text-center">${lgpdBtn}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function mudarPagina(delta) {
+      const next = currentPage + delta;
+      if (next >= 0) fetchEmpresas(next);
+    }
+
+    async function toggleLgpd(cnpj, atual) {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/empresas?cnpj=eq.${encodeURIComponent(cnpj)}`, {
+          method: 'PATCH',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ nao_contatar: !atual })
+        });
+        if (!res.ok) throw new Error(`Erro ao atualizar LGPD (${res.status})`);
+        fetchEmpresas(currentPage);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function exportCSV() {
+      const exportRows = getFilteredRows();
+      if (!exportRows.length) return;
+      const headers = ['CNPJ', 'Razão Social', 'Nicho', 'CNAE Principal', 'Situação', 'Data Situação', 'MEI', 'Simples', 'Porte', 'Município', 'UF', 'Telefone', 'Email'];
+      const lines = exportRows.map(r => [
+        r.cnpj, r.razao_social, classificarNicho(r.cnae_principal).label, r.cnae_principal || '',
+        r.situacao, r.data_situacao,
+        r.is_mei ? 'SIM' : 'NAO', r.is_simples ? 'SIM' : 'NAO',
+        formatPorte(r.porte), r.municipio, r.uf, r.telefone || '', r.email || ''
+      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
+
+      const csv = '\uFEFF' + [headers.join(';'), ...lines].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `radar_empresarial_p${currentPage + 1}.csv`;
+      a.click();
+    }
+
+    initTheme();
+    fetchEmpresas(0);
+  </script>
+</body>
+</html>
