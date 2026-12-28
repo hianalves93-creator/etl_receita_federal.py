@@ -46,7 +46,7 @@ button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
   <div><label>Enquadramento</label><select id="enq"><option value="">Todos</option><option value="mei">Só MEI</option><option value="simples">Só Simples Nacional</option><option value="nao_mei">Não MEI</option></select></div>
   <div><label>Porte</label><select id="porte"><option value="">Todos</option><option value="01">ME — Microempresa</option><option value="03">EPP — Pequeno Porte</option><option value="05">Demais</option></select></div>
   <div><label>Setor</label><select id="setor"><option value="">Todos</option><option value="comercio">Comércio</option><option value="servicos">Serviços</option><option value="industria">Indústria</option><option value="construcao">Construção</option><option value="agro">Agropecuária</option></select></div>
-  <div><label>Segmento</label><select id="segmento"><option value="">Todos</option><option value="86">Saúde</option><option value="49">Transporte</option><option value="servico">Prestador de serviço</option><option value="863">Clínicas</option></select></div><div><label>Razão social ou CNPJ</label><input id="busca" placeholder="Digite para buscar"></div>
+  <div><label>Segmento</label><select id="segmento"><option value="">Todos</option><option value="960">Beleza e estética</option><option value="478">Lojas de roupas e acessórios</option><option value="41">Construção civil</option><option value="56">Alimentação</option><option value="transporte">Entregadores e transporte</option><option value="73">Marketing e publicidade</option><option value="45">Serviços automotivos</option><option value="863">Clínicas</option><option value="foto">Fotografia e eventos</option><option value="81">Limpeza e manutenção</option></select></div><div><label>Razão social ou CNPJ</label><input id="busca" placeholder="Digite para buscar"></div>
   <div class="check"><input type="checkbox" id="desde2022" checked><span>Apenas a partir de 2022</span></div>
   <div class="check"><input type="checkbox" id="ocultarNC" checked><span>Ocultar "não contatar"</span></div>
   <div class="acoes"><button id="buscar">Buscar</button><button class="sec" id="csv">Exportar CSV</button></div>
@@ -79,7 +79,7 @@ function params() {
   p.set("situacao","in.("+$("situacao").value+")");
   const setor = {comercio:["4500000","4800000"],servicos:["4900000","9700000"],industria:["0500000","3400000"],construcao:["4100000","4400000"],agro:["0100000","0400000"]}[$("setor").value];
   if (setor && !$("segmento").value) { p.append("cnae_principal","gte."+setor[0]); p.append("cnae_principal","lt."+setor[1]); }
-  const seg=$("segmento").value; if(seg==="servico"){p.append("cnae_principal","gte.4900000");p.append("cnae_principal","lt.9700000");} else if(seg){p.append("cnae_principal","gte."+seg.padEnd(7,"0"));p.append("cnae_principal","lt."+String(parseInt(seg)+1).padEnd(7,"0"));} const porte = $("porte").value;
+  const seg=$("segmento").value; const faixas={transporte:[["4900000","5400000"]],foto:[["7420000","7430000"],["9000000","9100000"]]}; if(faixas[seg]){p.set("or","("+faixas[seg].map(f=>"and(cnae_principal.gte."+f[0]+",cnae_principal.lt."+f[1]+")").join(",")+")");} else if(seg){p.append("cnae_principal","gte."+seg.padEnd(7,"0"));p.append("cnae_principal","lt."+String(parseInt(seg)+1).padEnd(7,"0"));} const porte = $("porte").value;
   if (porte) p.set("porte","eq."+porte);
   const enq = $("enq").value;
   if (enq==="mei") p.set("is_mei","eq.true");
