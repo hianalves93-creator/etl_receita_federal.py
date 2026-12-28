@@ -53,7 +53,7 @@ button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
 </section>
 <div id="erro"></div>
 <p id="status">Carregando…</p>
-<div class="lista" id="lista"></div>
+<div id="fila" style="display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0"><b id="filaTxt"></b> <button id="filaBtn" style="margin-left:8px">Enviar próximo</button> <button class="sec" id="filaLimpar">Limpar seleção</button></div><div class="lista" id="lista"></div>
 <div class="pag"><button class="sec" id="ant">← Anterior</button><span id="paginfo"></span><button class="sec" id="prox">Próxima →</button></div>
 </main>
 <script>
@@ -78,7 +78,7 @@ function params() {
   if (mun) p.set("municipio","ilike.*"+mun+"*");
   p.set("situacao","in.("+$("situacao").value+")");
   const setor = {comercio:["4500000","4800000"],servicos:["4900000","9700000"],industria:["0500000","3400000"],construcao:["4100000","4400000"],agro:["0100000","0400000"]}[$("setor").value];
-  if (setor) { p.append("cnae_principal","gte."+setor[0]); p.append("cnae_principal","lt."+setor[1]); }
+  if (setor && !$("segmento").value) { p.append("cnae_principal","gte."+setor[0]); p.append("cnae_principal","lt."+setor[1]); }
   const seg=$("segmento").value; if(seg==="servico"){p.append("cnae_principal","gte.4900000");p.append("cnae_principal","lt.9700000");} else if(seg){p.append("cnae_principal","gte."+seg.padEnd(7,"0"));p.append("cnae_principal","lt."+String(parseInt(seg)+1).padEnd(7,"0"));} const porte = $("porte").value;
   if (porte) p.set("porte","eq."+porte);
   const enq = $("enq").value;
@@ -121,7 +121,7 @@ function render() {
   $("lista").innerHTML = rows.map(e => {
     const tel = fone(e.telefone);
     const wa = tel.length>=10 ? '<a class="wa" target="_blank" href="https://wa.me/55'+tel+'">WhatsApp</a>' : "";
-    return '<article class="emp"><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
+    return '<article class="emp"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--txt)"><input type="checkbox" class="sel" data-tel="'+tel+'" data-nome="'+esc(e.razao_social||'')+'" style="width:auto"> Selecionar para envio</label><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
       +'<div><span class="badge '+esc(e.situacao)+'">'+esc(e.situacao)+'</span>'
       +(e.is_mei?'<span class="badge mei">MEI</span>':"")
       +(e.is_simples?'<span class="badge simples">Simples</span>':"")
@@ -165,6 +165,10 @@ $("ant").onclick = () => { if(page>0){page--;buscar();} };
 $("prox").onclick = () => { if((page+1)*PAGE<total){page++;buscar();} };
 document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown",e=>{if(e.key==="Enter"){$("buscar").click();}}));
 buscar();
+let filaEnvio=[];
+document.addEventListener('change',e=>{if(e.target.classList.contains('sel')){filaEnvio=[...document.querySelectorAll('.sel:checked')].map(c=>({tel:c.dataset.tel,nome:c.dataset.nome})).filter(x=>x.tel.length>=10);$('fila').style.display=filaEnvio.length?'block':'none';$('filaTxt').textContent=filaEnvio.length+' contato(s) selecionado(s)';}});
+$('filaBtn').onclick=()=>{const c=filaEnvio.shift();if(!c)return;const msg='Olá! Aqui é o Hian, da Contab360. Vi que a empresa '+c.nome+' está com o CNPJ inapto/suspenso na Receita Federal. Posso te ajudar a regularizar e voltar a emitir nota. Quer que eu verifique sua situação sem compromisso?';window.open('https://wa.me/55'+c.tel+'?text='+encodeURIComponent(msg),'_blank');$('filaTxt').textContent=filaEnvio.length+' contato(s) restante(s)';if(!filaEnvio.length)$('fila').style.display='none';};
+$('filaLimpar').onclick=()=>{document.querySelectorAll('.sel:checked').forEach(c=>c.checked=false);filaEnvio=[];$('fila').style.display='none';};
 </script>
 </body>
 </html>
