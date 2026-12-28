@@ -105,7 +105,7 @@ async function buscar() {
     const cr = r.headers.get("content-range") || "";
     total = parseInt(cr.split("/")[1]) || 0;
     rows = await r.json();
-    render(); $("banco").innerHTML="🟢 <b>Banco de dados conectado</b> · "+total.toLocaleString("pt-BR")+" empresas · atualizado agora às "+new Date().toLocaleTimeString("pt-BR");
+    render(); $("banco").innerHTML="🟢 <b>Banco de dados Supabase conectado</b> · "+total.toLocaleString("pt-BR")+" empresas · atualizado agora às "+new Date().toLocaleTimeString("pt-BR");
   } catch(e) {
     $("status").textContent="";
     $("erro").style.display="block";
