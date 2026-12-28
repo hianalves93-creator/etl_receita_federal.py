@@ -89,7 +89,7 @@ function params() {
   if ($("ocultarNC").checked) p.set("nao_contatar","eq.false");
   const b = $("busca").value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[(),*]/g,"");
   if (b) p.set("or","(razao_social.ilike.*"+b+"*,cnpj.ilike.*"+b.replace(/\D/g,"")+"*)");
-  p.set("order","data_situacao.desc");
+  p.append("telefone","like.__9*"); p.set("order","data_situacao.desc");
   p.set("limit",PAGE); p.set("offset",page*PAGE);
   return p;
 }
