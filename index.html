@@ -121,7 +121,7 @@ function render() {
   $("lista").innerHTML = rows.map(e => {
     const tel = fone(e.telefone);
     const wa = tel.length>=10 ? '<a class="wa" target="_blank" href="https://wa.me/55'+tel+'">WhatsApp</a>' : "";
-    return '<article class="emp"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--txt)"><input type="checkbox" class="sel" data-tel="'+tel+'" data-nome="'+esc(e.razao_social||'')+'" style="width:auto"> Selecionar para envio</label><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
+    return '<article class="emp"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--txt)"><input type="checkbox" class="sel" data-tel="'+tel+'" data-nome="'+esc(e.razao_social||'')+'" data-cnpj="'+esc(e.cnpj)+'" style="width:auto"> Selecionar para envio</label><h3>'+esc(e.razao_social||e.nome_fantasia||"Sem nome")+'</h3>'
       +'<div><span class="badge '+esc(e.situacao)+'">'+esc(e.situacao)+'</span>'
       +(e.is_mei?'<span class="badge mei">MEI</span>':"")
       +(e.is_simples?'<span class="badge simples">Simples</span>':"")
@@ -166,9 +166,9 @@ $("prox").onclick = () => { if((page+1)*PAGE<total){page++;buscar();} };
 document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown",e=>{if(e.key==="Enter"){$("buscar").click();}}));
 buscar();
 let filaEnvio=[];
-document.addEventListener('change',e=>{if(e.target.classList.contains('sel')){filaEnvio=[...document.querySelectorAll('.sel:checked')].map(c=>({tel:c.dataset.tel,nome:c.dataset.nome})).filter(x=>x.tel.length>=10);$('fila').style.display=filaEnvio.length?'block':'none';$('filaTxt').textContent=filaEnvio.length+' contato(s) selecionado(s)';}});
-$('filaBtn').onclick=()=>{const c=filaEnvio.shift();if(!c)return;const msg='Olá! Aqui é o Hian, da Contab360. Vi que a empresa '+c.nome+' está com o CNPJ inapto/suspenso na Receita Federal. Posso te ajudar a regularizar e voltar a emitir nota. Quer que eu verifique sua situação sem compromisso?';window.open('https://wa.me/55'+c.tel+'?text='+encodeURIComponent(msg),'_blank');$('filaTxt').textContent=filaEnvio.length+' contato(s) restante(s)';if(!filaEnvio.length)$('fila').style.display='none';};
-$('filaLimpar').onclick=()=>{document.querySelectorAll('.sel:checked').forEach(c=>c.checked=false);filaEnvio=[];$('fila').style.display='none';};
+document.addEventListener('change',e=>{if(e.target.classList.contains('sel')){filaEnvio=[...document.querySelectorAll('.sel:checked')].map(c=>({tel:c.dataset.tel,nome:c.dataset.nome,cnpj:c.dataset.cnpj,box:c})).filter(x=>x.tel.length>=10);$('fila').style.display=filaEnvio.length?'block':'none';$('filaTxt').textContent=filaEnvio.length+' contato(s) selecionado(s)';}});
+$('filaBtn').onclick=()=>{const c=filaEnvio.shift();if(!c)return;const msg='Olá! Aqui é o Hian, da Contab360. Vi que a empresa '+c.nome+' está com o CNPJ inapto/suspenso na Receita Federal. Posso te ajudar a regularizar e voltar a emitir nota. Quer que eu verifique sua situação sem compromisso?';localStorage.setItem('contatado_'+c.cnpj,new Date().toISOString());if(c.box){c.box.checked=false;c.box.closest('.emp').style.opacity=.55;c.box.parentElement.innerHTML='✅ Mensagem enviada';}window.open('https://wa.me/55'+c.tel+'?text='+encodeURIComponent(msg),'_blank');$('filaTxt').textContent=filaEnvio.length+' contato(s) restante(s)';if(!filaEnvio.length)$('fila').style.display='none';};
+document.addEventListener('DOMNodeInserted',()=>{});setInterval(()=>{document.querySelectorAll('.sel').forEach(c=>{if(localStorage.getItem('contatado_'+c.dataset.cnpj)&&!c.dataset.marcado){c.dataset.marcado=1;c.closest('.emp').style.opacity=.55;c.parentElement.innerHTML='✅ Mensagem enviada';}})},800);$('filaLimpar').onclick=()=>{document.querySelectorAll('.sel:checked').forEach(c=>c.checked=false);filaEnvio=[];$('fila').style.display='none';};
 </script>
 </body>
 </html>
