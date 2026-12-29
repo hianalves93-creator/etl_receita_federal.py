@@ -32,12 +32,21 @@ button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
 .emp a,.emp button{font-size:14px;padding:8px 14px;border-radius:8px;text-decoration:none}
 .wa{background:#16a34a;color:#fff}
 .pag{display:flex;gap:10px;align-items:center;justify-content:center;margin:18px 0}
+.banco-wrap{max-width:760px;margin:0 auto;padding:12px 16px 0}
 @media(max-width:640px){header h1{font-size:17px}}
+@media(min-width:1024px){
+main{max-width:1280px;padding:20px 24px}
+.banco-wrap{max-width:1280px;padding:16px 24px 0}
+header{padding:18px 24px}
+.filtros{grid-template-columns:repeat(4,1fr);padding:18px;gap:14px}
+.lista{gap:16px}
+.emp{padding:20px}
+}
 </style>
 </head>
 <body>
 <header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span></header>
-<div style="max-width:760px;margin:0 auto;padding:12px 16px 0"><div id="banco" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:0;font-size:15px">🟡 Conectando ao banco de dados…</div></div>
+<div class="banco-wrap"><div id="banco" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:0;font-size:15px">🟡 Conectando ao banco de dados…</div></div>
 <main>
 <section class="filtros">
   <div><label>UF</label><input id="uf" value="MA" maxlength="2" style="text-transform:uppercase"></div>
