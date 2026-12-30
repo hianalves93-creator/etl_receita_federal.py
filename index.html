@@ -64,11 +64,41 @@ header{padding:18px 24px}
 .admin-card a{color:var(--acc)}
 .admin-card form{display:grid;gap:10px;max-width:420px}
 .admin-card pre{background:var(--input);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;line-height:1.5}
+.gestao-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:var(--input)}
+.gestao-item .quem{min-width:200px;word-break:break-all}
+.gestao-item .acoes-gestao{display:flex;gap:8px;flex-wrap:wrap}
+.gestao-item button{padding:7px 12px;font-size:13px}
+.badge-ativo{background:var(--ok-bg);color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.badge-suspenso{background:var(--erro-bg);color:var(--bad);border:1px solid var(--bad);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.badge-pendente{border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 </style>
 <script>try{document.documentElement.dataset.tema=localStorage.getItem('radar_tema')==='claro'?'claro':'escuro'}catch(e){document.documentElement.dataset.tema='escuro'}</script>
 </head>
 <body>
-<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span><span class="topo-acoes"><span id="temperatura" title="Temperatura agora em São Luís-MA"></span><button class="sec" id="btnTema" type="button" aria-label="Alternar tema escuro ou branco" title="Tema escuro/branco">☀️ Branco</button></span><div class="userbar" id="userbar"><span id="userEmail"></span><button class="sec" id="btnAdmin" style="display:none">Administrador</button><button class="sec" id="btnSair">Sair</button></div></header><section class="login-wrap" id="loginView"><div class="login-card"><h2>🔐 Acesso restrito</h2><p>Entre com seu e-mail e senha para ver as empresas. O cadastro é fechado: novos acessos são criados somente pelo administrador.</p><form id="loginForm"><div><label>E-mail</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div><div><label>Senha</label><input id="loginSenha" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><div id="loginMsg"></div><button id="btnEntrar" type="submit">Entrar</button><button class="linkbtn" type="button" id="btnRecuperar">Esqueci minha senha</button><button class="linkbtn" type="button" id="btnCriarAdmin">Primeiro acesso do administrador: criar minha conta</button></form></div></section><main id="adminView" style="display:none"><div class="admin-card"><h2>🛠️ Área do administrador</h2><p>Área visível somente para <b>hianalves93@gmail.com</b>.</p><button class="sec" id="btnVoltar">← Voltar ao painel</button></div><div class="admin-card"><h3>Criar acesso para outra pessoa</h3><p>Defina o e-mail válido da pessoa e uma senha de 6 dígitos e passe para ela. Ela confirma o e-mail pelo link que o Supabase envia e depois entra normalmente. Para listar, convidar, bloquear ou apagar contas de verdade, use o painel do Supabase: <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a> (o navegador não pode listar usuários sem a chave secreta, que nunca fica no site).</p><form id="criarForm"><div><label>E-mail da pessoa</label><input id="novoEmail" type="email" required></div><div><label>Senha do cliente (6 dígitos)</label><input id="novaSenha" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"></div><div id="adminMsg" style="font-size:14px"></div><button type="submit">Criar acesso</button></form><h3 style="margin-top:22px">Acessos criados por aqui (neste aparelho)</h3><ul id="listaAcessos"></ul></div><div class="admin-card"><h3>Travar o banco para quem não tem login</h3><p>A tela já exige login. Para fechar também a porta dos dados, rode uma vez no <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/sql/new">SQL Editor do Supabase</a>:</p><pre id="sqlTrava">DROP POLICY IF EXISTS leitura_app ON empresas;
+<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span><span class="topo-acoes"><span id="temperatura" title="Temperatura agora em São Luís-MA"></span><button class="sec" id="btnTema" type="button" aria-label="Alternar tema escuro ou branco" title="Tema escuro/branco">☀️ Branco</button></span><div class="userbar" id="userbar"><span id="userEmail"></span><button class="sec" id="btnAdmin" style="display:none">Administrador</button><button class="sec" id="btnSair">Sair</button></div></header><section class="login-wrap" id="loginView"><div class="login-card"><h2>🔐 Acesso restrito</h2><p>Entre com seu e-mail e senha para ver as empresas. O cadastro é fechado: novos acessos são criados somente pelo administrador.</p><form id="loginForm"><div><label>E-mail</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div><div><label>Senha</label><input id="loginSenha" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><div id="loginMsg"></div><button id="btnEntrar" type="submit">Entrar</button><button class="linkbtn" type="button" id="btnRecuperar">Esqueci minha senha</button><button class="linkbtn" type="button" id="btnCriarAdmin">Primeiro acesso do administrador: criar minha conta</button></form></div></section><main id="adminView" style="display:none"><div class="admin-card"><h2>🛠️ Área do administrador</h2><p>Área visível somente para <b>hianalves93@gmail.com</b>.</p><button class="sec" id="btnVoltar">← Voltar ao painel</button></div><div class="admin-card"><h3>Criar acesso para outra pessoa</h3><p>Defina o e-mail válido da pessoa e uma senha de 6 dígitos e passe para ela. Ela confirma o e-mail pelo link que o Supabase envia e depois entra normalmente. Para listar, convidar, bloquear ou apagar contas de verdade, use o painel do Supabase: <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a> (o navegador não pode listar usuários sem a chave secreta, que nunca fica no site).</p><form id="criarForm"><div><label>E-mail da pessoa</label><input id="novoEmail" type="email" required></div><div><label>Senha do cliente (6 dígitos)</label><input id="novaSenha" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"></div><div id="adminMsg" style="font-size:14px"></div><button type="submit">Criar acesso</button></form></div><div class="admin-card"><h3>👥 Gestão de usuários</h3><p>Liste os acessos, <b>suspenda</b> ou <b>reative</b> quem pode entrar e <b>exclua da lista</b> quem não deve mais acessar e <b>mude a senha</b> enviando link para o e-mail do cliente definir a nova senha de 6 dígitos. Usuário suspenso é bloqueado ao entrar no painel. Excluir da lista tira o registro de acesso (a conta de e-mail/senha continua no Supabase; para apagá-la de vez, use <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a>).</p><p><b>Primeira vez:</b> rode o SQL abaixo uma vez no <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/sql/new">SQL Editor do Supabase</a> para criar a tabela de acessos. Sem isso, suspender ainda não funciona.</p><pre id="sqlAcessos">CREATE TABLE IF NOT EXISTS public.acessos (
+  email text PRIMARY KEY,
+  ativo boolean NOT NULL DEFAULT true,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.acessos ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.acessos FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.acessos TO authenticated;
+DROP POLICY IF EXISTS acessos_admin_total ON public.acessos;
+CREATE POLICY acessos_admin_total ON public.acessos FOR ALL TO authenticated
+  USING (lower(auth.jwt() -&gt;&gt; 'email') = 'hianalves93@gmail.com')
+  WITH CHECK (lower(auth.jwt() -&gt;&gt; 'email') = 'hianalves93@gmail.com');
+DROP POLICY IF EXISTS acessos_cliente_le_proprio ON public.acessos;
+CREATE POLICY acessos_cliente_le_proprio ON public.acessos FOR SELECT TO authenticated
+  USING (lower(email) = lower(auth.jwt() -&gt;&gt; 'email'));
+INSERT INTO public.acessos (email, ativo) VALUES ('hianalves93@gmail.com', true)
+  ON CONFLICT (email) DO UPDATE SET ativo = true;
+DROP POLICY IF EXISTS leitura_app ON public.empresas;
+CREATE POLICY leitura_app ON public.empresas FOR SELECT TO authenticated
+  USING (
+    lower(auth.jwt() -&gt;&gt; 'email') = 'hianalves93@gmail.com'
+    OR EXISTS (SELECT 1 FROM public.acessos a
+               WHERE lower(a.email) = lower(auth.jwt() -&gt;&gt; 'email') AND a.ativo)
+  );</pre><button class="sec" id="btnCopiarSqlAcessos" type="button">Copiar SQL da gestão</button> <button class="sec" id="btnAtualizarGestao" type="button">Atualizar lista</button><div id="gestaoMsg" style="font-size:14px;margin-top:10px"></div><div id="listaGestao"></div><form id="adicionarForm" style="margin-top:16px"><div><label>Adicionar e-mail já existente à lista</label><input id="emailExistente" type="email" placeholder="cliente@email.com"></div><button class="sec" type="submit">Adicionar à lista</button></form></div><div class="admin-card"><h3>Travar o banco para quem não tem login</h3><p>A tela já exige login. Para fechar também a porta dos dados, rode uma vez no <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/sql/new">SQL Editor do Supabase</a>:</p><pre id="sqlTrava">DROP POLICY IF EXISTS leitura_app ON empresas;
 CREATE POLICY leitura_app ON empresas FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS atualiza_nao_contatar ON empresas;
 CREATE POLICY atualiza_nao_contatar ON empresas FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
@@ -116,6 +146,32 @@ async function authFetch(path, opts) {
   opts.headers = Object.assign({apikey:CONFIG.supabaseAnonKey, "Content-Type":"application/json"}, opts.headers || {});
   return fetch(CONFIG.supabaseUrl + "/auth/v1" + path, opts);
 }
+async function restFetch(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({apikey:CONFIG.supabaseAnonKey, "Content-Type":"application/json",
+    Authorization:"Bearer " + (sessao ? sessao.access_token : CONFIG.supabaseAnonKey)}, opts.headers || {});
+  return fetch(CONFIG.supabaseUrl + "/rest/v1" + path, opts);
+}
+async function verificarAcesso(u) {
+  if (!u || ehAdmin(u)) return {ok:true};
+  try {
+    const r = await restFetch("/acessos?select=email,ativo&email=eq." + encodeURIComponent((u.email||"").toLowerCase()));
+    if (r.status === 404 || r.status === 400) return {ok:true, semTabela:true};
+    if (!r.ok) return {ok:true, semTabela:true};
+    const rows = await r.json();
+    if (!rows.length) return {ok:false, motivo:"Seu acesso ainda não foi liberado pelo administrador."};
+    if (!rows[0].ativo) return {ok:false, motivo:"Seu acesso foi suspenso pelo administrador. Fale com ele para reativar."};
+    return {ok:true};
+  } catch(e) { return {ok:true, semTabela:true}; }
+}
+async function entrarSeLiberado(u) {
+  const v = await verificarAcesso(u);
+  if (!v.ok) {
+    try { await authFetch("/logout", {method:"POST", headers:{Authorization:"Bearer " + sessao.access_token}}); } catch(e) {}
+    salvarSessao(null); mostrarLogin(); loginMsg(v.motivo, false); return false;
+  }
+  mostrarApp(u); buscar(); return true;
+}
 function loginMsg(txt, ok) { const m = document.getElementById("loginMsg"); m.textContent = txt; m.className = ok ? "ok" : "erro"; }
 function traduzErroAuth(t) {
   t = String(t || "");
@@ -161,7 +217,7 @@ async function initAuth() {
     history.replaceState(null, "", location.pathname + location.search);
   }
   const u = await usuarioAtual();
-  if (u) { mostrarApp(u); buscar(); } else mostrarLogin();
+  if (u) { await entrarSeLiberado(u); } else mostrarLogin();
 }
 
 const PAGE = 50;
@@ -290,7 +346,7 @@ $("loginForm").addEventListener("submit", async e => {
     salvarSessao(d);
     const u = await usuarioAtual();
     if (!u) throw new Error("Não foi possível confirmar o login. Tente de novo.");
-    mostrarApp(u); buscar();
+    await entrarSeLiberado(u);
   } catch(err) { loginMsg(err.message, false); }
   $("btnEntrar").disabled = false; $("btnEntrar").textContent = "Entrar";
 });
@@ -302,7 +358,7 @@ $("btnCriarAdmin").onclick = async () => {
     const r = await authFetch("/signup", {method:"POST", body:JSON.stringify({email, password:senha, data:{role:"admin"}})});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(traduzErroAuth(d.msg || d.message || d.error_description || d.error));
-    if (d.access_token) { salvarSessao(d); const u = await usuarioAtual(); if (u) { mostrarApp(u); buscar(); return; } }
+    if (d.access_token) { salvarSessao(d); const u = await usuarioAtual(); if (u) { await entrarSeLiberado(u); return; } }
     if (d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0)
       return loginMsg("Essa conta já existe. Use Entrar ou Esqueci minha senha.", false);
     loginMsg("Conta criada! Abra o e-mail de confirmação que o Supabase enviou para " + email + ", toque no link e depois volte aqui e entre com sua senha.", true);
@@ -322,15 +378,95 @@ $("btnSair").onclick = async () => {
   try { if (sessao) await authFetch("/logout", {method:"POST", headers:{Authorization:"Bearer " + sessao.access_token}}); } catch(e) {}
   salvarSessao(null); rows = []; $("lista").innerHTML = ""; mostrarLogin();
 };
-function listaAcessosRender() {
-  let lista = []; try { lista = JSON.parse(localStorage.getItem("radar_acessos_criados") || "[]"); } catch(e) {}
-  $("listaAcessos").innerHTML = lista.length
-    ? lista.map(a => "<li>" + esc(a.email) + " · criado em " + esc(a.quando) + "</li>").join("")
-    : "<li>Nenhum acesso criado por aqui ainda.</li>";
+function acessosLocais() {
+  try { return JSON.parse(localStorage.getItem("radar_acessos_criados") || "[]"); } catch(e) { return []; }
 }
+function gestaoMsg(t){ $("gestaoMsg").textContent = t || ""; }
+async function registrarAcesso(email) {
+  const r = await restFetch("/acessos", {method:"POST",
+    headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+    body:JSON.stringify({email:email.toLowerCase(), ativo:true})});
+  return r.ok;
+}
+async function carregarGestao() {
+  gestaoMsg("Carregando usuários…");
+  let doBanco = null;
+  try {
+    const r = await restFetch("/acessos?select=email,ativo,criado_em&order=criado_em.asc");
+    if (r.ok) doBanco = await r.json();
+  } catch(e) {}
+  const mapa = new Map();
+  acessosLocais().forEach(a => mapa.set(a.email.toLowerCase(), {email:a.email.toLowerCase(), ativo:null, quando:a.quando||""}));
+  if (doBanco) doBanco.forEach(a => mapa.set(a.email.toLowerCase(), {email:a.email.toLowerCase(), ativo:a.ativo, quando:a.criado_em ? new Date(a.criado_em).toLocaleDateString("pt-BR") : ""}));
+  const lista = [...mapa.values()].filter(a => a.email !== ADMIN_EMAIL);
+  if (doBanco === null) gestaoMsg("⚠️ Tabela de acessos ainda não criada: rode o SQL acima no Supabase. Por enquanto a lista mostra só os criados neste aparelho e suspender ainda não bloqueia.");
+  else gestaoMsg(lista.length ? lista.length + " acesso(s) na lista." : "Nenhum acesso de cliente ainda.");
+  $("listaGestao").innerHTML = lista.length ? lista.map(a => {
+    const badge = a.ativo === null ? '<span class="badge-pendente">não registrado no banco</span>'
+      : a.ativo ? '<span class="badge-ativo">ativo</span>' : '<span class="badge-suspenso">suspenso</span>';
+    const btns = a.ativo === null
+      ? '<button class="sec" data-gestao="registrar" data-email="' + esc(a.email) + '">Registrar no banco</button>'
+      : (a.ativo
+        ? '<button class="sec" data-gestao="suspender" data-email="' + esc(a.email) + '">Suspender</button>'
+        : '<button data-gestao="reativar" data-email="' + esc(a.email) + '">Reativar</button>');
+    return '<div class="gestao-item"><div class="quem"><b>' + esc(a.email) + '</b><br>' + badge +
+      (a.quando ? ' <span style="color:var(--mut);font-size:12px">desde ' + esc(a.quando) + '</span>' : '') +
+      '</div><div class="acoes-gestao">' + btns +
+      '<button class="sec" data-gestao="senha" data-email="' + esc(a.email) + '">Mudar senha</button>' +
+      '<button class="sec" data-gestao="excluir" data-email="' + esc(a.email) + '">Excluir da lista</button></div></div>';
+  }).join("") : "";
+}
+$("listaGestao").addEventListener("click", async e => {
+  const b = e.target.closest("[data-gestao]"); if (!b) return;
+  const email = b.dataset.email, acao = b.dataset.gestao;
+  if (acao === "excluir" && !confirm("Excluir " + email + " da lista de acessos? Ele não conseguirá mais entrar no painel.")) return;
+  if (acao === "suspender" && !confirm("Suspender o acesso de " + email + "?")) return;
+  if (acao === "senha") {
+    if (!confirm("Enviar link para " + email + " criar uma nova senha de 6 dígitos? O link vai para o e-mail do cliente (trocar a senha de outra pessoa direto exige a chave secreta, que não fica no site).")) return;
+    b.disabled = true; gestaoMsg("Enviando link de nova senha…");
+    try {
+      const r = await authFetch("/recover?redirect_to=" + encodeURIComponent(location.origin + location.pathname),
+        {method:"POST", body:JSON.stringify({email})});
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(traduzErroAuth(d.msg || d.message)); }
+      gestaoMsg("Link enviado para " + email + ": ele toca no link do e-mail e define a nova senha de 6 dígitos.");
+    } catch(err) { gestaoMsg(err.message); }
+    b.disabled = false; return;
+  }
+  b.disabled = true; gestaoMsg("Atualizando…");
+  try {
+    let ok = false;
+    if (acao === "registrar") ok = await registrarAcesso(email);
+    else if (acao === "suspender" || acao === "reativar") {
+      const r = await restFetch("/acessos?email=eq." + encodeURIComponent(email),
+        {method:"PATCH", headers:{Prefer:"return=minimal"}, body:JSON.stringify({ativo: acao === "reativar"})});
+      ok = r.ok;
+    } else if (acao === "excluir") {
+      const r = await restFetch("/acessos?email=eq." + encodeURIComponent(email), {method:"DELETE"});
+      ok = r.ok || r.status === 404;
+      localStorage.setItem("radar_acessos_criados", JSON.stringify(acessosLocais().filter(a => a.email.toLowerCase() !== email)));
+    }
+    if (!ok) throw new Error("Não deu para atualizar. Confira se o SQL da gestão já foi rodado no Supabase.");
+    await carregarGestao();
+    gestaoMsg(acao === "suspender" ? email + " suspenso." : acao === "reativar" ? email + " reativado." :
+      acao === "excluir" ? email + " excluído da lista." : email + " registrado no banco.");
+  } catch(err) { gestaoMsg(err.message); b.disabled = false; }
+});
+$("btnAtualizarGestao").onclick = carregarGestao;
+$("btnCopiarSqlAcessos").onclick = async () => {
+  try { await navigator.clipboard.writeText($("sqlAcessos").textContent); $("btnCopiarSqlAcessos").textContent = "Copiado ✓"; }
+  catch(e) { $("btnCopiarSqlAcessos").textContent = "Selecione e copie o texto acima"; }
+};
+$("adicionarForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("emailExistente").value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { gestaoMsg("Digite um e-mail válido."); return; }
+  gestaoMsg("Adicionando…");
+  if (await registrarAcesso(email)) { e.target.reset(); await carregarGestao(); gestaoMsg(email + " adicionado e ativo."); }
+  else gestaoMsg("Não deu para adicionar. Confira se o SQL da gestão já foi rodado no Supabase.");
+});
 $("btnAdmin").onclick = () => {
   if (!sessao || !sessao.user || (sessao.user.email || "").toLowerCase() !== ADMIN_EMAIL) return;
-  $("app").style.display = "none"; $("adminView").style.display = "block"; listaAcessosRender();
+  $("app").style.display = "none"; $("adminView").style.display = "block"; carregarGestao();
 };
 $("btnVoltar").onclick = () => { $("adminView").style.display = "none"; $("app").style.display = "block"; };
 $("btnCopiarSql").onclick = async () => {
@@ -352,8 +488,10 @@ $("criarForm").addEventListener("submit", async e => {
     let lista = []; try { lista = JSON.parse(localStorage.getItem("radar_acessos_criados") || "[]"); } catch(err) {}
     lista.push({email, quando:new Date().toLocaleDateString("pt-BR")});
     localStorage.setItem("radar_acessos_criados", JSON.stringify(lista));
-    listaAcessosRender();
-    $("adminMsg").textContent = "Acesso criado para " + email + ". A pessoa confirma pelo e-mail e entra com a senha de 6 dígitos.";
+    const registrado = await registrarAcesso(email);
+    carregarGestao();
+    $("adminMsg").textContent = "Acesso criado para " + email + ". A pessoa confirma pelo e-mail e entra com a senha de 6 dígitos." +
+      (registrado ? "" : " Atenção: ainda não entrou na lista do banco — rode o SQL da gestão abaixo e toque em Registrar no banco.");
     e.target.reset();
   } catch(err) { $("adminMsg").textContent = err.message; }
 });
