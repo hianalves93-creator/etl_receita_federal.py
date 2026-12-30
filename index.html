@@ -71,11 +71,43 @@ header{padding:18px 24px}
 .badge-ativo{background:var(--ok-bg);color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .badge-suspenso{background:var(--erro-bg);color:var(--bad);border:1px solid var(--bad);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .badge-pendente{border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+
+/* ===== Visual profissional 2026 ===== */
+:root{--bg:#070d1a;--card:#101a2e;--line:#24344f;--txt:#f1f5f9;--mut:#9fb0c7;--acc:#22c55e;--acc2:#0ea5e9;--input:#0a1426;--shadow:0 24px 60px rgba(0,0,0,.45)}
+html[data-tema="claro"]{--bg:#eef3f8;--card:#ffffff;--line:#d7e1ec;--txt:#0b1b30;--mut:#5b6f86;--acc:#16a34a;--acc2:#0284c7;--input:#f8fafc;--shadow:0 24px 50px rgba(15,45,80,.14)}
+body{background:radial-gradient(900px 480px at 85% -10%,rgba(14,165,233,.22),transparent 60%),radial-gradient(800px 500px at -10% 0%,rgba(34,197,94,.18),transparent 55%),var(--bg);min-height:100vh}
+header{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line);align-items:center}
+header h1{font-size:22px;letter-spacing:-.02em;background:linear-gradient(90deg,var(--txt),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+header span{font-size:13px}
+button{border-radius:12px;padding:11px 18px;box-shadow:0 8px 20px rgba(34,197,94,.22);transition:.18s}
+button:hover{transform:translateY(-1px);filter:brightness(1.06)}
+button.sec{box-shadow:none;background:color-mix(in srgb,var(--card) 70%,transparent)}
+input,select{border-radius:12px;padding:11px 12px;outline:none;transition:.18s}
+input:focus,select:focus{border-color:var(--acc2);box-shadow:0 0 0 4px rgba(14,165,233,.18)}
+label{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px}
+.login-wrap{max-width:460px;margin:56px auto}
+.login-card{border-radius:26px;padding:34px 30px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.login-card:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.login-card h2{font-size:26px;letter-spacing:-.02em}
+.login-card p{font-size:15px}
+#btnEntrar{font-size:16px;padding:14px;background:linear-gradient(90deg,var(--acc),#10b981)}
+.filtros,.admin-card{border-radius:22px;box-shadow:var(--shadow)}
+#banco{border-radius:16px!important;box-shadow:var(--shadow);font-weight:700}
+.emp{border-radius:20px;box-shadow:0 14px 34px rgba(0,0,0,.22);transition:.18s}
+.emp:hover{transform:translateY(-2px);border-color:var(--acc2)}
+.emp h3{font-size:16px}
+.badge{padding:4px 11px;letter-spacing:.02em}
+.wa{background:linear-gradient(90deg,#16a34a,#22c55e)!important;font-weight:700;box-shadow:0 8px 18px rgba(34,197,94,.25)}
+#status{font-weight:700}
+.gestao-item{border-radius:16px}
+#temperatura,#btnTema{border-radius:999px}
+@media(max-width:640px){.login-wrap{margin:28px auto}.login-card{padding:28px 22px}header h1{font-size:19px}}
 </style>
 <script>try{document.documentElement.dataset.tema=localStorage.getItem('radar_tema')==='claro'?'claro':'escuro'}catch(e){document.documentElement.dataset.tema='escuro'}</script>
 </head>
 <body>
-<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span><span class="topo-acoes"><span id="temperatura" title="Temperatura agora em São Luís-MA"></span><button class="sec" id="btnTema" type="button" aria-label="Alternar tema escuro ou branco" title="Tema escuro/branco">☀️ Branco</button></span><div class="userbar" id="userbar"><span id="userEmail"></span><button class="sec" id="btnAdmin" style="display:none">Administrador</button><button class="sec" id="btnSair">Sair</button></div></header><section class="login-wrap" id="loginView"><div class="login-card"><h2>🔐 Acesso restrito</h2><p>Entre com seu e-mail e senha para ver as empresas. O cadastro é fechado: novos acessos são criados somente pelo administrador.</p><form id="loginForm"><div><label>E-mail</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div><div><label>Senha</label><input id="loginSenha" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><div id="loginMsg"></div><button id="btnEntrar" type="submit">Entrar</button><button class="linkbtn" type="button" id="btnRecuperar">Esqueci minha senha</button><button class="linkbtn" type="button" id="btnCriarAdmin">Primeiro acesso do administrador: criar minha conta</button></form></div></section><main id="adminView" style="display:none"><div class="admin-card"><h2>🛠️ Área do administrador</h2><p>Área visível somente para <b>hianalves93@gmail.com</b>.</p><button class="sec" id="btnVoltar">← Voltar ao painel</button></div><div class="admin-card"><h3>Criar acesso para outra pessoa</h3><p>Defina o e-mail válido da pessoa e uma senha de 6 dígitos e passe para ela. Ela confirma o e-mail pelo link que o Supabase envia e depois entra normalmente. Para listar, convidar, bloquear ou apagar contas de verdade, use o painel do Supabase: <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a> (o navegador não pode listar usuários sem a chave secreta, que nunca fica no site).</p><form id="criarForm"><div><label>E-mail da pessoa</label><input id="novoEmail" type="email" required></div><div><label>Senha do cliente (6 dígitos)</label><input id="novaSenha" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"></div><div id="adminMsg" style="font-size:14px"></div><button type="submit">Criar acesso</button></form></div><div class="admin-card"><h3>👥 Gestão de usuários</h3><p>Liste os acessos, <b>suspenda</b> ou <b>reative</b> quem pode entrar e <b>exclua da lista</b> quem não deve mais acessar e <b>mude a senha</b> enviando link para o e-mail do cliente definir a nova senha de 6 dígitos. Usuário suspenso é bloqueado ao entrar no painel. Excluir da lista tira o registro de acesso (a conta de e-mail/senha continua no Supabase; para apagá-la de vez, use <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a>).</p><button class="sec" id="btnAtualizarGestao" type="button">Atualizar lista</button><div id="gestaoMsg" style="font-size:14px;margin-top:10px"></div><div id="listaGestao"></div><form id="adicionarForm" style="margin-top:16px"><div><label>Adicionar e-mail já existente à lista</label><input id="emailExistente" type="email" placeholder="cliente@email.com"></div><button class="sec" type="submit">Adicionar à lista</button></form></div></main><div id="app" style="display:none">
+<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span><span class="topo-acoes"><span id="temperatura" title="Temperatura agora em São Luís-MA"></span><button class="sec" id="btnTema" type="button" aria-label="Alternar tema escuro ou branco" title="Tema escuro/branco">☀️ Branco</button></span><div class="userbar" id="userbar"><span id="userEmail"></span><button class="sec" id="btnMeuTexto" style="display:none">Meu texto</button><button class="sec" id="btnAdmin" style="display:none">Administrador</button><button class="sec" id="btnSair">Sair</button></div></header><section class="login-wrap" id="loginView"><div class="login-card"><h2>Bem-vindo ao Radar</h2><p>Acesse empresas inaptas e suspensas prontas para prospecção. Cadastro fechado — novos acessos só pelo administrador.</p><form id="loginForm"><div><label>E-mail</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div><div><label>Senha</label><input id="loginSenha" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><div id="loginMsg"></div><button id="btnEntrar" type="submit">Entrar</button><button class="linkbtn" type="button" id="btnRecuperar">Esqueci minha senha</button><button class="linkbtn" type="button" id="btnCriarAdmin">Primeiro acesso do administrador: criar minha conta</button></form></div></section><main id="adminView" style="display:none"><div class="admin-card"><h2>🛠️ Área do administrador</h2><p>Área visível somente para <b>hianalves93@gmail.com</b>.</p><button class="sec" id="btnVoltar">← Voltar ao painel</button></div><div class="admin-card"><h3>Criar acesso para outra pessoa</h3><p>Defina o e-mail válido da pessoa e uma senha de 6 dígitos e passe para ela. Ela confirma o e-mail pelo link que o Supabase envia e depois entra normalmente. Para listar, convidar, bloquear ou apagar contas de verdade, use o painel do Supabase: <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a> (o navegador não pode listar usuários sem a chave secreta, que nunca fica no site).</p><form id="criarForm"><div><label>E-mail da pessoa</label><input id="novoEmail" type="email" required></div><div><label>Senha do cliente (6 dígitos)</label><input id="novaSenha" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"></div><div id="adminMsg" style="font-size:14px"></div><button type="submit">Criar acesso</button></form></div><div class="admin-card"><h3>👥 Gestão de usuários</h3><p>Liste os acessos, <b>suspenda</b> ou <b>reative</b> quem pode entrar e <b>exclua da lista</b> quem não deve mais acessar e <b>mude a senha</b> enviando link para o e-mail do cliente definir a nova senha de 6 dígitos. Usuário suspenso é bloqueado ao entrar no painel. Excluir da lista tira o registro de acesso (a conta de e-mail/senha continua no Supabase; para apagá-la de vez, use <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a>).</p><button class="sec" id="btnAtualizarGestao" type="button">Atualizar lista</button><div id="gestaoMsg" style="font-size:14px;margin-top:10px"></div><div id="listaGestao"></div><form id="adicionarForm" style="margin-top:16px"><div><label>Adicionar e-mail já existente à lista</label><input id="emailExistente" type="email" placeholder="cliente@email.com"></div><button class="sec" type="submit">Adicionar à lista</button></form></div></main><div id="app" style="display:none">
+<section id="meuTextoView" style="display:none;max-width:1280px;margin:0 auto;padding:0 16px"><div class="admin-card"><h3>✍️ Meu texto de prospecção</h3><p>Preencha seus dados: as mensagens do WhatsApp saem com seu nome, seu escritório e seu endereço.</p><form id="meuTextoForm"><div><label>Seu nome (remetente)</label><input id="meuRemetente" placeholder="Ex.: Maria Silva" required></div><div><label>Seu escritório</label><input id="meuEscritorio" placeholder="Ex.: Silva Contabilidade" required></div><div><label>Seu endereço</label><input id="meuEndereco" placeholder="Ex.: São Luís-MA, na Rua X, nº 1, Bairro Y" required></div><div id="meuTextoMsg" style="font-size:14px"></div><p id="meuTextoPrevia" style="font-size:14px;color:var(--mut)"></p><button type="submit">Salvar meu texto</button> <button class="sec" type="button" id="btnFecharMeuTexto">Fechar</button></form></div></section>
 <div class="banco-wrap"><div id="banco" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:0;font-size:15px">🟡 Carregando empresas…</div></div>
 <main>
 <section class="filtros">
@@ -105,9 +137,27 @@ const ADMIN_EMAIL = "hianalves93@gmail.com";
 /* Migração (rodar uma vez no Supabase SQL Editor):
    alter table public.acessos add column if not exists remetente text,
      add column if not exists escritorio text, add column if not exists endereco text;
-   Sem as colunas, o código usa fallback e mantém o texto padrão. */
+   Sem as colunas, o código usa fallback e mantém o texto padrão.
+   Cliente editar o próprio texto (rodar uma vez no Supabase SQL Editor):
+   DROP POLICY IF EXISTS acessos_cliente_atualiza_proprio ON public.acessos;
+   CREATE POLICY acessos_cliente_atualiza_proprio ON public.acessos FOR UPDATE TO authenticated
+     USING (lower(email) = lower(auth.jwt() ->> 'email'))
+     WITH CHECK (lower(email) = lower(auth.jwt() ->> 'email'));
+   -- trava: cliente não muda ativo/email, só o texto (admin muda tudo)
+   CREATE OR REPLACE FUNCTION public.acessos_protege() RETURNS trigger AS $fn$
+   BEGIN
+     IF lower(coalesce(auth.jwt() ->> 'email','')) <> 'hianalves93@gmail.com' THEN
+       NEW.email := OLD.email; NEW.ativo := OLD.ativo;
+     END IF;
+     RETURN NEW;
+   END $fn$ LANGUAGE plpgsql;
+   DROP TRIGGER IF EXISTS acessos_protege_trg ON public.acessos;
+   CREATE TRIGGER acessos_protege_trg BEFORE UPDATE ON public.acessos
+     FOR EACH ROW EXECUTE FUNCTION public.acessos_protege();
+   Sem essa policy, o site salva o texto só neste aparelho (fallback). */
 const PERFIL_PADRAO = {remetente:"Hian Alves", escritorio:"One Contabilidade", endereco:"São Luís-MA, na Rua F, nº 4, Maranhão Novo, próximo ao Shopping da Ilha"};
 let perfilMsg = {...PERFIL_PADRAO};
+let perfilProprio = {remetente:"", escritorio:"", endereco:""};
 function ehAdmin(u){ return ((u && u.email) || (sessao && sessao.user && sessao.user.email) || "").toLowerCase() === ADMIN_EMAIL; }
 let sessao = null;
 try { sessao = JSON.parse(localStorage.getItem("radar_sessao") || "null"); } catch(e) { sessao = null; }
@@ -140,9 +190,11 @@ async function verificarAcesso(u) {
     const rows = await r.json();
     if (!rows.length) return {ok:false, motivo:"Seu acesso ainda não foi liberado pelo administrador."};
     if (!rows[0].ativo) return {ok:false, motivo:"Seu acesso foi suspenso pelo administrador. Fale com ele para reativar."};
-    if (rows[0].remetente) perfilMsg.remetente = rows[0].remetente;
-    if (rows[0].escritorio) perfilMsg.escritorio = rows[0].escritorio;
-    if (rows[0].endereco) perfilMsg.endereco = rows[0].endereco;
+    perfilProprio = {remetente:rows[0].remetente||"", escritorio:rows[0].escritorio||"", endereco:rows[0].endereco||""};
+    if (!perfilProprio.remetente) { try { const loc = JSON.parse(localStorage.getItem("radar_meu_texto_" + (u.email||"").toLowerCase()) || "null"); if (loc) perfilProprio = loc; } catch(e) {} }
+    if (perfilProprio.remetente) perfilMsg.remetente = perfilProprio.remetente;
+    if (perfilProprio.escritorio) perfilMsg.escritorio = perfilProprio.escritorio;
+    if (perfilProprio.endereco) perfilMsg.endereco = perfilProprio.endereco;
     return {ok:true};
   } catch(e) { return {ok:true, semTabela:true}; }
 }
@@ -183,6 +235,7 @@ function mostrarApp(u) {
   document.getElementById("userbar").style.display = "flex";
   document.getElementById("userEmail").textContent = u.email || "";
   document.getElementById("btnAdmin").style.display = ehAdmin(u) ? "" : "none";
+  document.getElementById("btnMeuTexto").style.display = ehAdmin(u) ? "none" : "";
   document.getElementById("banco").innerHTML = ehAdmin(u) ? "🟡 Conectando ao banco de dados…" : "🟡 Carregando empresas…";
 }
 function mostrarLogin() {
@@ -495,6 +548,42 @@ $("criarForm").addEventListener("submit", async e => {
       (registrado ? "" : " Atenção: ainda não entrou na lista do banco — rode o SQL da gestão abaixo e toque em Registrar no banco.");
     e.target.reset();
   } catch(err) { $("adminMsg").textContent = err.message; }
+});
+function previaMeuTexto(){
+  const r=$("meuRemetente").value.trim()||"[seu nome]", e=$("meuEscritorio").value.trim()||"[seu escritório]", en=$("meuEndereco").value.trim()||"[seu endereço]";
+  $("meuTextoPrevia").textContent = "Prévia: Olá! Aqui é o " + r + ", da " + e + ". Vi que seu MEI [empresa] (CNPJ [número]) está inapto/suspenso… Nosso escritório fica em " + en + ".";
+}
+$("btnMeuTexto").onclick = () => {
+  const v = $("meuTextoView");
+  const abrir = v.style.display === "none";
+  v.style.display = abrir ? "block" : "none";
+  if (abrir) {
+    $("meuRemetente").value = perfilProprio.remetente || "";
+    $("meuEscritorio").value = perfilProprio.escritorio || "";
+    $("meuEndereco").value = perfilProprio.endereco || "";
+    $("meuTextoMsg").textContent = perfilProprio.remetente ? "" : "Você ainda não preencheu: sem isso, a mensagem sai com o texto padrão.";
+    previaMeuTexto(); v.scrollIntoView({behavior:"smooth"});
+  }
+};
+$("btnFecharMeuTexto").onclick = () => { $("meuTextoView").style.display = "none"; };
+["meuRemetente","meuEscritorio","meuEndereco"].forEach(id => $(id).addEventListener("input", previaMeuTexto));
+$("meuTextoForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const dados = {remetente:$("meuRemetente").value.trim(), escritorio:$("meuEscritorio").value.trim(), endereco:$("meuEndereco").value.trim()};
+  if (!dados.remetente || !dados.escritorio || !dados.endereco) { $("meuTextoMsg").textContent = "Preencha nome, escritório e endereço."; return; }
+  const email = ((sessao && sessao.user && sessao.user.email) || "").toLowerCase();
+  $("meuTextoMsg").textContent = "Salvando…";
+  let noBanco = false;
+  try {
+    const r = await restFetch("/acessos?email=eq." + encodeURIComponent(email),
+      {method:"PATCH", headers:{Prefer:"return=representation"}, body:JSON.stringify(dados)});
+    if (r.ok && (await r.json()).length) noBanco = true;
+  } catch(err) {}
+  perfilProprio = dados; perfilMsg = {...dados};
+  try { localStorage.setItem("radar_meu_texto_" + email, JSON.stringify(dados)); } catch(err) {}
+  $("meuTextoMsg").textContent = noBanco
+    ? "✅ Texto salvo! Suas próximas mensagens já saem com seus dados."
+    : "✅ Texto salvo neste aparelho. Para valer em qualquer aparelho, o administrador precisa liberar a edição no banco (SQL no código).";
 });
 function aplicarTema(t){document.documentElement.dataset.tema=t;try{localStorage.setItem('radar_tema',t)}catch(e){}$('btnTema').textContent=t==='claro'?'🌙 Escuro':'☀️ Branco';}
 aplicarTema(document.documentElement.dataset.tema==='claro'?'claro':'escuro');
