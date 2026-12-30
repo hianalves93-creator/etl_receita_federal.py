@@ -102,6 +102,12 @@ const CONFIG = {
 };
 
 const ADMIN_EMAIL = "hianalves93@gmail.com";
+/* Migração (rodar uma vez no Supabase SQL Editor):
+   alter table public.acessos add column if not exists remetente text,
+     add column if not exists escritorio text, add column if not exists endereco text;
+   Sem as colunas, o código usa fallback e mantém o texto padrão. */
+const PERFIL_PADRAO = {remetente:"Hian Alves", escritorio:"One Contabilidade", endereco:"São Luís-MA, na Rua F, nº 4, Maranhão Novo, próximo ao Shopping da Ilha"};
+let perfilMsg = {...PERFIL_PADRAO};
 function ehAdmin(u){ return ((u && u.email) || (sessao && sessao.user && sessao.user.email) || "").toLowerCase() === ADMIN_EMAIL; }
 let sessao = null;
 try { sessao = JSON.parse(localStorage.getItem("radar_sessao") || "null"); } catch(e) { sessao = null; }
@@ -124,14 +130,19 @@ async function restFetch(path, opts) {
   return fetch(CONFIG.supabaseUrl + "/rest/v1" + path, opts);
 }
 async function verificarAcesso(u) {
+  perfilMsg = {...PERFIL_PADRAO};
   if (!u || ehAdmin(u)) return {ok:true};
   try {
-    const r = await restFetch("/acessos?select=email,ativo&email=eq." + encodeURIComponent((u.email||"").toLowerCase()));
+    let r = await restFetch("/acessos?select=email,ativo,remetente,escritorio,endereco&email=eq." + encodeURIComponent((u.email||"").toLowerCase()));
+    if (r.status === 400) r = await restFetch("/acessos?select=email,ativo&email=eq." + encodeURIComponent((u.email||"").toLowerCase()));
     if (r.status === 404 || r.status === 400) return {ok:true, semTabela:true};
     if (!r.ok) return {ok:true, semTabela:true};
     const rows = await r.json();
     if (!rows.length) return {ok:false, motivo:"Seu acesso ainda não foi liberado pelo administrador."};
     if (!rows[0].ativo) return {ok:false, motivo:"Seu acesso foi suspenso pelo administrador. Fale com ele para reativar."};
+    if (rows[0].remetente) perfilMsg.remetente = rows[0].remetente;
+    if (rows[0].escritorio) perfilMsg.escritorio = rows[0].escritorio;
+    if (rows[0].endereco) perfilMsg.endereco = rows[0].endereco;
     return {ok:true};
   } catch(e) { return {ok:true, semTabela:true}; }
 }
@@ -199,7 +210,7 @@ const fmtCnpj = c => { c = String(c||"").replace(/\D/g,""); return c.length===14
 const fmtData = d => d ? new Date(d+"T00:00:00").toLocaleDateString("pt-BR") : "—";
 const fone = t => String(t||"").replace(/\D/g,"");
 const waTel = t => { let d=fone(t).replace(/^0+/,""); if(d.startsWith("55")&&(d.length===12||d.length===13)) d=d.slice(2); if(d.length===10 && /[6-9]/.test(d[2])) d=d.slice(0,2)+"9"+d.slice(2); return d.length===11 ? "55"+d : ""; };
-function msgAbordagem(nome,cnpj,mei,situacao){const cnpjFmt=String(cnpj||"").replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');const sit=String(situacao||'inapto/suspenso').toLowerCase().replace(/a$/,'o');return mei?'Olá! Aqui é o Hian Alves, da One Contabilidade. Vi que seu MEI '+nome+' (CNPJ '+cnpjFmt+') está '+sit+' na Receita Federal. Você sabia que o governo vai perdoar a dívida do INSS do MEI vencida até outubro/2026? Pra não perder esse perdão, suas declarações precisam ser feitas até 31/12/2026. Quer que eu verifique sua situação sem compromisso?\n\nNosso escritório fica em São Luís-MA, na Rua F, nº 4, Maranhão Novo, próximo ao Shopping da Ilha.':'Olá! Aqui é o Hian Alves, da One Contabilidade. Vi que a empresa '+nome+' (CNPJ '+cnpjFmt+') está com o CNPJ '+sit+' na Receita Federal. Com o CNPJ assim, você fica sem emitir nota, sem conta PJ e pode perder cliente. Posso te ajudar a regularizar e voltar a faturar. Quer que eu verifique sua situação sem compromisso?\n\nNosso escritório fica em São Luís-MA, na Rua F, nº 4, Maranhão Novo, próximo ao Shopping da Ilha.';}
+function msgAbordagem(nome,cnpj,mei,situacao){const cnpjFmt=String(cnpj||"").replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');const sit=String(situacao||'inapto/suspenso').toLowerCase().replace(/a$/,'o');return mei?'Olá! Aqui é o '+perfilMsg.remetente+', da '+perfilMsg.escritorio+'. Vi que seu MEI '+nome+' (CNPJ '+cnpjFmt+') está '+sit+' na Receita Federal. Você sabia que o governo vai perdoar a dívida do INSS do MEI vencida até outubro/2026? Pra não perder esse perdão, suas declarações precisam ser feitas até 31/12/2026. Quer que eu verifique sua situação sem compromisso?\n\nNosso escritório fica em '+perfilMsg.endereco+'.':'Olá! Aqui é o '+perfilMsg.remetente+', da '+perfilMsg.escritorio+'. Vi que a empresa '+nome+' (CNPJ '+cnpjFmt+') está com o CNPJ '+sit+' na Receita Federal. Com o CNPJ assim, você fica sem emitir nota, sem conta PJ e pode perder cliente. Posso te ajudar a regularizar e voltar a faturar. Quer que eu verifique sua situação sem compromisso?\n\nNosso escritório fica em '+perfilMsg.endereco+'.';}
 
 function params() {
   const p = new URLSearchParams();
@@ -305,7 +316,7 @@ function filaSalvar(){localStorage.setItem('fila_envio',JSON.stringify(filaEnvio
 document.addEventListener('change',e=>{if(e.target.classList.contains('sel')){const c=e.target,d={tel:c.dataset.tel,nome:c.dataset.nome,cnpj:c.dataset.cnpj,mei:c.dataset.mei==="1",situacao:c.dataset.situacao||"inapto/suspenso"};filaEnvio=filaEnvio.filter(x=>x.cnpj!==d.cnpj);if(c.checked&&d.tel.length>=10)filaEnvio.push(d);filaSalvar();}});
 $('filaBtn').onclick=()=>{const c=filaEnvio.shift();if(!c)return;const msg=msgAbordagem(c.nome,c.cnpj,c.mei,c.situacao);const destino=waTel(c.tel);localStorage.setItem('contatado_'+c.cnpj,new Date().toISOString());filaSalvar();if(destino)window.open('https://wa.me/'+destino+'?text='+encodeURIComponent(msg),'_blank');};
 setInterval(()=>{document.querySelectorAll('.sel').forEach(c=>{if(localStorage.getItem('contatado_'+c.dataset.cnpj)&&!c.dataset.marcado){c.dataset.marcado=1;c.closest('.emp').style.opacity=.55;c.parentElement.innerHTML='✅ Mensagem enviada em '+new Date(localStorage.getItem('contatado_'+c.dataset.cnpj)).toLocaleDateString('pt-BR')+' <button class="fu" data-tel="'+c.dataset.tel+'" data-nome="'+c.dataset.nome+'">Follow-up</button>';}else if(filaEnvio.some(x=>x.cnpj===c.dataset.cnpj)){c.checked=true;}})},800);$('filaLimpar').onclick=()=>{document.querySelectorAll('.sel:checked').forEach(c=>c.checked=false);filaEnvio=[];filaSalvar();};filaSalvar();
-document.addEventListener('click',e=>{if(e.target.classList.contains('fu')){const msg='Olá! Aqui é o Hian Alves, da One Contabilidade. Passando pra saber se conseguiu ver minha mensagem sobre a regularização da '+e.target.dataset.nome+'. Posso te ajudar sem compromisso?';window.open('https://wa.me/'+waTel(e.target.dataset.tel)+'?text='+encodeURIComponent(msg),'_blank');}});/*fuBtn*/
+document.addEventListener('click',e=>{if(e.target.classList.contains('fu')){const msg='Olá! Aqui é o '+perfilMsg.remetente+', da '+perfilMsg.escritorio+'. Passando pra saber se conseguiu ver minha mensagem sobre a regularização da '+e.target.dataset.nome+'. Posso te ajudar sem compromisso?';window.open('https://wa.me/'+waTel(e.target.dataset.tel)+'?text='+encodeURIComponent(msg),'_blank');}});/*fuBtn*/
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   const email = $("loginEmail").value.trim().toLowerCase(), senha = $("loginSenha").value;
@@ -347,7 +358,7 @@ $("btnRecuperar").onclick = async () => {
 };
 $("btnSair").onclick = async () => {
   try { if (sessao) await authFetch("/logout", {method:"POST", headers:{Authorization:"Bearer " + sessao.access_token}}); } catch(e) {}
-  salvarSessao(null); rows = []; $("lista").innerHTML = ""; mostrarLogin();
+  salvarSessao(null); perfilMsg = {...PERFIL_PADRAO}; rows = []; $("lista").innerHTML = ""; mostrarLogin();
 };
 function acessosLocais() {
   try { return JSON.parse(localStorage.getItem("radar_acessos_criados") || "[]"); } catch(e) { return []; }
@@ -363,12 +374,13 @@ async function carregarGestao() {
   gestaoMsg("Carregando usuários…");
   let doBanco = null;
   try {
-    const r = await restFetch("/acessos?select=email,ativo,criado_em&order=criado_em.asc");
+    let r = await restFetch("/acessos?select=email,ativo,criado_em,remetente,escritorio,endereco&order=criado_em.asc");
+    if (r.status === 400) r = await restFetch("/acessos?select=email,ativo,criado_em&order=criado_em.asc");
     if (r.ok) doBanco = await r.json();
   } catch(e) {}
   const mapa = new Map();
   acessosLocais().forEach(a => mapa.set(a.email.toLowerCase(), {email:a.email.toLowerCase(), ativo:null, quando:a.quando||""}));
-  if (doBanco) doBanco.forEach(a => mapa.set(a.email.toLowerCase(), {email:a.email.toLowerCase(), ativo:a.ativo, quando:a.criado_em ? new Date(a.criado_em).toLocaleDateString("pt-BR") : ""}));
+  if (doBanco) doBanco.forEach(a => mapa.set(a.email.toLowerCase(), {email:a.email.toLowerCase(), ativo:a.ativo, remetente:a.remetente||"", escritorio:a.escritorio||"", endereco:a.endereco||"", quando:a.criado_em ? new Date(a.criado_em).toLocaleDateString("pt-BR") : ""}));
   const lista = [...mapa.values()].filter(a => a.email !== ADMIN_EMAIL);
   if (doBanco === null) gestaoMsg("⚠️ Tabela de acessos ainda não criada: rode o SQL acima no Supabase. Por enquanto a lista mostra só os criados neste aparelho e suspender ainda não bloqueia.");
   else gestaoMsg(lista.length ? lista.length + " acesso(s) na lista." : "Nenhum acesso de cliente ainda.");
@@ -384,7 +396,13 @@ async function carregarGestao() {
       (a.quando ? ' <span style="color:var(--mut);font-size:12px">desde ' + esc(a.quando) + '</span>' : '') +
       '</div><div class="acoes-gestao">' + btns +
       '<button class="sec" data-gestao="senha" data-email="' + esc(a.email) + '">Mudar senha</button>' +
-      '<button class="sec" data-gestao="excluir" data-email="' + esc(a.email) + '">Excluir da lista</button></div></div>';
+      '<button class="sec" data-gestao="excluir" data-email="' + esc(a.email) + '">Excluir da lista</button></div>' +
+      '<div class="texto-cliente" style="flex-basis:100%;display:grid;gap:8px;margin-top:10px">' +
+      '<label style="font-size:13px">Texto de prospecção deste cliente</label>' +
+      '<input class="txt-remetente" placeholder="Nome do remetente (ex.: Maria Silva)" value="' + esc(a.remetente||"") + '">' +
+      '<input class="txt-escritorio" placeholder="Escritório (ex.: Silva Contabilidade)" value="' + esc(a.escritorio||"") + '">' +
+      '<input class="txt-endereco" placeholder="Endereço (ex.: São Luís-MA, na Rua X, nº 1, Bairro Y)" value="' + esc(a.endereco||"") + '">' +
+      '<button class="sec" data-gestao="salvar-texto" data-email="' + esc(a.email) + '">Salvar texto do cliente</button></div></div>';
   }).join("") : "";
 }
 $("listaGestao").addEventListener("click", async e => {
@@ -400,6 +418,26 @@ $("listaGestao").addEventListener("click", async e => {
         {method:"POST", body:JSON.stringify({email})});
       if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(traduzErroAuth(d.msg || d.message)); }
       gestaoMsg("Link enviado para " + email + ": ele toca no link do e-mail e define a nova senha de 6 dígitos.");
+    } catch(err) { gestaoMsg(err.message); }
+    b.disabled = false; return;
+  }
+  if (acao === "salvar-texto") {
+    const box = b.closest(".gestao-item");
+    const dados = {remetente:box.querySelector(".txt-remetente").value.trim(),
+      escritorio:box.querySelector(".txt-escritorio").value.trim(),
+      endereco:box.querySelector(".txt-endereco").value.trim()};
+    if (!dados.remetente || !dados.escritorio || !dados.endereco) { gestaoMsg("Preencha nome do remetente, escritório e endereço."); return; }
+    b.disabled = true; gestaoMsg("Salvando texto…");
+    try {
+      let r = await restFetch("/acessos?email=eq." + encodeURIComponent(email),
+        {method:"PATCH", headers:{Prefer:"return=representation"}, body:JSON.stringify(dados)});
+      if (r.ok && !(await r.json()).length)
+        r = await restFetch("/acessos", {method:"POST", headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+          body:JSON.stringify({email, ativo:true, ...dados})});
+      if (!r.ok) throw new Error(r.status === 400
+        ? "As colunas do texto ainda não foram criadas no banco (migração pendente)."
+        : "Não deu para salvar o texto.");
+      gestaoMsg("Texto personalizado salvo para " + email + ".");
     } catch(err) { gestaoMsg(err.message); }
     b.disabled = false; return;
   }
