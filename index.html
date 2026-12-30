@@ -6,21 +6,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar Empresarial — Empresas Inaptas e Suspensas</title>
 <style>
-:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#22c55e;--warn:#f59e0b;--bad:#ef4444;--input:#0b1220;--erro-bg:#450a0a;--ok-bg:#052e16;--btn-txt:#052e16}
+html[data-tema="claro"]{--bg:#f1f5f9;--card:#ffffff;--line:#cbd5e1;--txt:#0f172a;--mut:#475569;--acc:#16a34a;--input:#ffffff;--erro-bg:#fee2e2;--ok-bg:#dcfce7;--btn-txt:#ffffff}
+html[data-tema="claro"] .INAPTA{background:#fee2e2;color:#991b1b}html[data-tema="claro"] .SUSPENSA{background:#fef3c7;color:#92400e}
+html[data-tema="claro"] .mei{background:#dcfce7;color:#166534}html[data-tema="claro"] .simples{background:#dbeafe;color:#1e40af}
+.topo-acoes{margin-left:auto;display:flex;gap:8px;align-items:center}#temperatura{display:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px;color:var(--txt);white-space:nowrap}#btnTema{padding:7px 12px;font-size:13px}.userbar{margin-left:0!important}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
 header{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
 header h1{font-size:20px;margin:0}header span{color:var(--mut);font-size:13px}
 main{max-width:760px;margin:0 auto;padding:16px}
 .filtros{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
-input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--txt);font-size:14px}
+input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--txt);font-size:14px}
 .check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--txt);padding-top:22px}
 .check input{width:auto}
-button{background:var(--acc);color:#052e16;border:0;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px}
+button{background:var(--acc);color:var(--btn-txt);border:0;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px}
 button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
 .acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
 #status{margin:14px 2px;color:var(--mut);font-size:14px}
-#erro{display:none;background:#450a0a;border:1px solid var(--bad);padding:12px;border-radius:10px;margin:12px 0;font-size:14px}
+#erro{display:none;background:var(--erro-bg);border:1px solid var(--bad);padding:12px;border-radius:10px;margin:12px 0;font-size:14px}
 .lista{display:grid;grid-template-columns:1fr;gap:14px}
 .emp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
 .emp h3{margin:0 0 6px;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
@@ -42,11 +46,36 @@ header{padding:18px 24px}
 .lista{gap:16px}
 .emp{padding:20px}
 }
+
+.login-wrap{max-width:420px;margin:40px auto;padding:0 16px}
+.login-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.login-card h2{margin:0 0 6px;font-size:20px}.login-card p{color:var(--mut);font-size:14px;line-height:1.5}
+.login-card form{display:grid;gap:12px;margin-top:16px}
+.login-card button{width:100%}
+.linkbtn{background:none;color:var(--acc);padding:6px;font-weight:600}
+#loginMsg{display:none;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
+#loginMsg.erro{display:block;background:var(--erro-bg);border:1px solid var(--bad)}
+#loginMsg.ok{display:block;background:var(--ok-bg);border:1px solid var(--acc)}
+.userbar{margin-left:auto;display:none;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+.userbar button{padding:7px 12px;font-size:13px}
+.admin-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+.admin-card h2,.admin-card h3{margin-top:0}
+.admin-card p,.admin-card li{color:var(--mut);font-size:14px;line-height:1.55}
+.admin-card a{color:var(--acc)}
+.admin-card form{display:grid;gap:10px;max-width:420px}
+.admin-card pre{background:var(--input);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12px;line-height:1.5}
 </style>
+<script>try{document.documentElement.dataset.tema=localStorage.getItem('radar_tema')==='claro'?'claro':'escuro'}catch(e){document.documentElement.dataset.tema='escuro'}</script>
 </head>
 <body>
-<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span></header>
-<div class="banco-wrap"><div id="banco" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:0;font-size:15px">🟡 Conectando ao banco de dados…</div></div>
+<header><h1>🎯 Radar Empresarial</h1><span>Empresas inaptas e suspensas · dados abertos da Receita Federal</span><span class="topo-acoes"><span id="temperatura" title="Temperatura agora em São Luís-MA"></span><button class="sec" id="btnTema" type="button" aria-label="Alternar tema escuro ou branco" title="Tema escuro/branco">☀️ Branco</button></span><div class="userbar" id="userbar"><span id="userEmail"></span><button class="sec" id="btnAdmin" style="display:none">Administrador</button><button class="sec" id="btnSair">Sair</button></div></header><section class="login-wrap" id="loginView"><div class="login-card"><h2>🔐 Acesso restrito</h2><p>Entre com seu e-mail e senha para ver as empresas. O cadastro é fechado: novos acessos são criados somente pelo administrador.</p><form id="loginForm"><div><label>E-mail</label><input id="loginEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></div><div><label>Senha</label><input id="loginSenha" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><div id="loginMsg"></div><button id="btnEntrar" type="submit">Entrar</button><button class="linkbtn" type="button" id="btnRecuperar">Esqueci minha senha</button><button class="linkbtn" type="button" id="btnCriarAdmin">Primeiro acesso do administrador: criar minha conta</button></form></div></section><main id="adminView" style="display:none"><div class="admin-card"><h2>🛠️ Área do administrador</h2><p>Área visível somente para <b>hianalves93@gmail.com</b>.</p><button class="sec" id="btnVoltar">← Voltar ao painel</button></div><div class="admin-card"><h3>Criar acesso para outra pessoa</h3><p>Defina o e-mail válido da pessoa e uma senha de 6 dígitos e passe para ela. Ela confirma o e-mail pelo link que o Supabase envia e depois entra normalmente. Para listar, convidar, bloquear ou apagar contas de verdade, use o painel do Supabase: <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/users">Authentication → Users</a> (o navegador não pode listar usuários sem a chave secreta, que nunca fica no site).</p><form id="criarForm"><div><label>E-mail da pessoa</label><input id="novoEmail" type="email" required></div><div><label>Senha do cliente (6 dígitos)</label><input id="novaSenha" type="password" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ex.: 123456"></div><div id="adminMsg" style="font-size:14px"></div><button type="submit">Criar acesso</button></form><h3 style="margin-top:22px">Acessos criados por aqui (neste aparelho)</h3><ul id="listaAcessos"></ul></div><div class="admin-card"><h3>Travar o banco para quem não tem login</h3><p>A tela já exige login. Para fechar também a porta dos dados, rode uma vez no <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/sql/new">SQL Editor do Supabase</a>:</p><pre id="sqlTrava">DROP POLICY IF EXISTS leitura_app ON empresas;
+CREATE POLICY leitura_app ON empresas FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS atualiza_nao_contatar ON empresas;
+CREATE POLICY atualiza_nao_contatar ON empresas FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+REVOKE SELECT, UPDATE ON empresas FROM anon;
+GRANT SELECT ON empresas TO authenticated;
+GRANT UPDATE (nao_contatar) ON empresas TO authenticated;</pre><button class="sec" id="btnCopiarSql">Copiar SQL</button><p>Depois de criar sua conta de administrador, feche o cadastro público em <a target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/okzyurnqkdlcwzbdvdml/auth/providers">Authentication → Providers → Email</a> (desligar “Allow new users to sign up”). A partir daí, novos acessos só pelo convite no painel do Supabase acima.</p></div></main><div id="app" style="display:none">
+<div class="banco-wrap"><div id="banco" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:0;font-size:15px">🟡 Carregando empresas…</div></div>
 <main>
 <section class="filtros">
   <div><label>UF</label><input id="uf" value="MA" maxlength="2" style="text-transform:uppercase"></div>
@@ -64,12 +93,77 @@ header{padding:18px 24px}
 <p id="status">Carregando…</p>
 <div id="fila" style="display:none;position:sticky;top:10px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.45);background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px 14px;margin:12px 0"><b id="filaTxt"></b> <button id="filaBtn" style="margin-left:8px">Enviar próximo</button> <button class="sec" id="filaLimpar">Limpar seleção</button></div><div class="lista" id="lista"></div>
 <div class="pag"><button class="sec" id="ant">← Anterior</button><span id="paginfo"></span><button class="sec" id="prox">Próxima →</button></div>
-</main>
+</main></div>
 <script>
 const CONFIG = {
   supabaseUrl: "https://okzyurnqkdlcwzbdvdml.supabase.co",
   supabaseAnonKey: "sb_publishable_7LGTH2W4ihswhbA0U-NtzQ_Tlqep5N7"
 };
+
+const ADMIN_EMAIL = "hianalves93@gmail.com";
+function ehAdmin(u){ return ((u && u.email) || (sessao && sessao.user && sessao.user.email) || "").toLowerCase() === ADMIN_EMAIL; }
+let sessao = null;
+try { sessao = JSON.parse(localStorage.getItem("radar_sessao") || "null"); } catch(e) { sessao = null; }
+function salvarSessao(d) {
+  if (!d || !d.access_token) { sessao = null; localStorage.removeItem("radar_sessao"); return; }
+  sessao = {access_token:d.access_token, refresh_token:d.refresh_token||"",
+    expires_at: d.expires_at || Math.floor(Date.now()/1000) + (d.expires_in || 3600),
+    user: d.user || (sessao && sessao.user) || null};
+  localStorage.setItem("radar_sessao", JSON.stringify(sessao));
+}
+async function authFetch(path, opts) {
+  opts = opts || {};
+  opts.headers = Object.assign({apikey:CONFIG.supabaseAnonKey, "Content-Type":"application/json"}, opts.headers || {});
+  return fetch(CONFIG.supabaseUrl + "/auth/v1" + path, opts);
+}
+function loginMsg(txt, ok) { const m = document.getElementById("loginMsg"); m.textContent = txt; m.className = ok ? "ok" : "erro"; }
+function traduzErroAuth(t) {
+  t = String(t || "");
+  if (/invalid login credentials/i.test(t)) return "E-mail ou senha incorretos.";
+  if (/email not confirmed/i.test(t)) return "E-mail ainda não confirmado. Abra o link que o Supabase enviou para sua caixa de entrada e depois entre.";
+  if (/already registered|already exists/i.test(t)) return "Essa conta já existe. Use Entrar ou Esqueci minha senha.";
+  if (/password/i.test(t) && /6|least|short/i.test(t)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (/rate limit|too many/i.test(t)) return "Muitas tentativas. Aguarde alguns minutos e tente de novo.";
+  return t || "Não foi possível concluir. Tente de novo.";
+}
+async function usuarioAtual() {
+  if (!sessao) return null;
+  if (sessao.expires_at && sessao.expires_at < Math.floor(Date.now()/1000) + 30 && sessao.refresh_token) {
+    const r = await authFetch("/token?grant_type=refresh_token", {method:"POST", body:JSON.stringify({refresh_token:sessao.refresh_token})});
+    if (r.ok) salvarSessao(await r.json()); else { salvarSessao(null); return null; }
+  }
+  const r = await authFetch("/user", {headers:{Authorization:"Bearer " + sessao.access_token}});
+  if (!r.ok) { salvarSessao(null); return null; }
+  const u = await r.json();
+  sessao.user = u; localStorage.setItem("radar_sessao", JSON.stringify(sessao));
+  return u;
+}
+function mostrarApp(u) {
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("adminView").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  document.getElementById("userbar").style.display = "flex";
+  document.getElementById("userEmail").textContent = u.email || "";
+  document.getElementById("btnAdmin").style.display = ehAdmin(u) ? "" : "none";
+  document.getElementById("banco").innerHTML = ehAdmin(u) ? "🟡 Conectando ao banco de dados…" : "🟡 Carregando empresas…";
+}
+function mostrarLogin() {
+  document.getElementById("loginView").style.display = "block";
+  document.getElementById("adminView").style.display = "none";
+  document.getElementById("app").style.display = "none";
+  document.getElementById("userbar").style.display = "none";
+}
+async function initAuth() {
+  if (location.hash.includes("access_token=")) {
+    const h = new URLSearchParams(location.hash.slice(1));
+    salvarSessao({access_token:h.get("access_token"), refresh_token:h.get("refresh_token"),
+      expires_at: Math.floor(Date.now()/1000) + parseInt(h.get("expires_in") || "3600")});
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  const u = await usuarioAtual();
+  if (u) { mostrarApp(u); buscar(); } else mostrarLogin();
+}
+
 const PAGE = 50;
 let page = 0, total = 0, rows = [];
 const $ = id => document.getElementById(id);
@@ -109,14 +203,18 @@ async function buscar() {
   $("erro").style.display="none";
   $("status").textContent="Buscando…";
   try {
-    const r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?"+params(), {
+    if (!sessao) { mostrarLogin(); return; }
+    let r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?"+params(), {
+      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+sessao.access_token, Prefer:"count=exact"}
+    });
+    if (r.status===401 || r.status===403) r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?"+params(), {
       headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+CONFIG.supabaseAnonKey, Prefer:"count=exact"}
     });
     if (!r.ok) throw new Error("Erro "+r.status+": "+(await r.text()).slice(0,200));
     const cr = r.headers.get("content-range") || "";
     total = parseInt(cr.split("/")[1]) || 0;
     rows = await r.json();
-    render(); $("banco").innerHTML="🟢 <b>Banco de dados Supabase conectado</b> · "+total.toLocaleString("pt-BR")+" empresas · atualizado agora às "+new Date().toLocaleTimeString("pt-BR");
+    render(); $("banco").innerHTML = ehAdmin() ? "🟢 <b>Banco de dados Supabase conectado</b> · "+total.toLocaleString("pt-BR")+" empresas · atualizado agora às "+new Date().toLocaleTimeString("pt-BR") : "🟢 <b>"+total.toLocaleString("pt-BR")+" empresas</b>";
   } catch(e) {
     $("status").textContent="";
     $("erro").style.display="block";
@@ -148,9 +246,9 @@ function render() {
 async function naoContatar(cnpj, btn) {
   btn.disabled = true; btn.textContent = "Salvando…";
   try {
-    const r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?cnpj=eq."+encodeURIComponent(cnpj), {
+    let r = await fetch(CONFIG.supabaseUrl+"/rest/v1/empresas?cnpj=eq."+encodeURIComponent(cnpj), {
       method:"PATCH",
-      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+CONFIG.supabaseAnonKey,
+      headers:{apikey:CONFIG.supabaseAnonKey, Authorization:"Bearer "+(sessao?sessao.access_token:CONFIG.supabaseAnonKey),
                "Content-Type":"application/json", Prefer:"return=minimal"},
       body: JSON.stringify({nao_contatar:true})
     });
@@ -174,13 +272,108 @@ $("csv").onclick = () => {
 $("buscar").onclick = () => { page=0; buscar(); };
 $("ant").onclick = () => { if(page>0){page--;buscar();} };
 $("prox").onclick = () => { if((page+1)*PAGE<total){page++;buscar();} };
-document.querySelectorAll("input,select").forEach(el => el.addEventListener("keydown",e=>{if(e.key==="Enter"){$("buscar").click();}}));
-buscar();
+document.querySelectorAll("#app input,#app select").forEach(el => el.addEventListener("keydown",e=>{if(e.key==="Enter"){$("buscar").click();}}));
 let filaEnvio=[];try{filaEnvio=JSON.parse(localStorage.getItem('fila_envio')||'[]')}catch(e){filaEnvio=[]}
 function filaSalvar(){localStorage.setItem('fila_envio',JSON.stringify(filaEnvio));$('fila').style.display=filaEnvio.length?'block':'none';$('filaTxt').textContent=filaEnvio.length?filaEnvio.length+' contato(s) na fila — o WhatsApp envia um por vez: envie, volte aqui e toque de novo.':'';$('filaBtn').textContent=filaEnvio.length>1?'Enviar próximo ('+filaEnvio.length+' na fila)':'Enviar mensagem';}
 document.addEventListener('change',e=>{if(e.target.classList.contains('sel')){const c=e.target,d={tel:c.dataset.tel,nome:c.dataset.nome,cnpj:c.dataset.cnpj,mei:c.dataset.mei==="1",situacao:c.dataset.situacao||"inapto/suspenso"};filaEnvio=filaEnvio.filter(x=>x.cnpj!==d.cnpj);if(c.checked&&d.tel.length>=10)filaEnvio.push(d);filaSalvar();}});
 $('filaBtn').onclick=()=>{const c=filaEnvio.shift();if(!c)return;const msg=msgAbordagem(c.nome,c.cnpj,c.mei,c.situacao);const destino=waTel(c.tel);localStorage.setItem('contatado_'+c.cnpj,new Date().toISOString());filaSalvar();if(destino)window.open('https://wa.me/'+destino+'?text='+encodeURIComponent(msg),'_blank');};
 setInterval(()=>{document.querySelectorAll('.sel').forEach(c=>{if(localStorage.getItem('contatado_'+c.dataset.cnpj)&&!c.dataset.marcado){c.dataset.marcado=1;c.closest('.emp').style.opacity=.55;c.parentElement.innerHTML='✅ Mensagem enviada em '+new Date(localStorage.getItem('contatado_'+c.dataset.cnpj)).toLocaleDateString('pt-BR')+' <button class="fu" data-tel="'+c.dataset.tel+'" data-nome="'+c.dataset.nome+'">Follow-up</button>';}else if(filaEnvio.some(x=>x.cnpj===c.dataset.cnpj)){c.checked=true;}})},800);$('filaLimpar').onclick=()=>{document.querySelectorAll('.sel:checked').forEach(c=>c.checked=false);filaEnvio=[];filaSalvar();};filaSalvar();
-document.addEventListener('click',e=>{if(e.target.classList.contains('fu')){const msg='Olá! Aqui é o Hian Alves, da One Contabilidade. Passando pra saber se conseguiu ver minha mensagem sobre a regularização da '+e.target.dataset.nome+'. Posso te ajudar sem compromisso?';window.open('https://wa.me/'+waTel(e.target.dataset.tel)+'?text='+encodeURIComponent(msg),'_blank');}});/*fuBtn*/</script>
+document.addEventListener('click',e=>{if(e.target.classList.contains('fu')){const msg='Olá! Aqui é o Hian Alves, da One Contabilidade. Passando pra saber se conseguiu ver minha mensagem sobre a regularização da '+e.target.dataset.nome+'. Posso te ajudar sem compromisso?';window.open('https://wa.me/'+waTel(e.target.dataset.tel)+'?text='+encodeURIComponent(msg),'_blank');}});/*fuBtn*/
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("loginEmail").value.trim().toLowerCase(), senha = $("loginSenha").value;
+  $("btnEntrar").disabled = true; $("btnEntrar").textContent = "Entrando…";
+  try {
+    const r = await authFetch("/token?grant_type=password", {method:"POST", body:JSON.stringify({email, password:senha})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(traduzErroAuth(d.msg || d.message || d.error_description || d.error));
+    salvarSessao(d);
+    const u = await usuarioAtual();
+    if (!u) throw new Error("Não foi possível confirmar o login. Tente de novo.");
+    mostrarApp(u); buscar();
+  } catch(err) { loginMsg(err.message, false); }
+  $("btnEntrar").disabled = false; $("btnEntrar").textContent = "Entrar";
+});
+$("btnCriarAdmin").onclick = async () => {
+  const email = $("loginEmail").value.trim().toLowerCase(), senha = $("loginSenha").value;
+  if (email !== ADMIN_EMAIL) return loginMsg("A criação da primeira conta é só para o administrador (" + ADMIN_EMAIL + "). Digite esse e-mail e a senha que você quer usar.", false);
+  if (senha.length < 6) return loginMsg("Escolha uma senha com pelo menos 6 caracteres e toque de novo.", false);
+  try {
+    const r = await authFetch("/signup", {method:"POST", body:JSON.stringify({email, password:senha, data:{role:"admin"}})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(traduzErroAuth(d.msg || d.message || d.error_description || d.error));
+    if (d.access_token) { salvarSessao(d); const u = await usuarioAtual(); if (u) { mostrarApp(u); buscar(); return; } }
+    if (d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0)
+      return loginMsg("Essa conta já existe. Use Entrar ou Esqueci minha senha.", false);
+    loginMsg("Conta criada! Abra o e-mail de confirmação que o Supabase enviou para " + email + ", toque no link e depois volte aqui e entre com sua senha.", true);
+  } catch(err) { loginMsg(err.message, false); }
+};
+$("btnRecuperar").onclick = async () => {
+  const email = $("loginEmail").value.trim().toLowerCase();
+  if (!email) return loginMsg("Digite seu e-mail acima e toque de novo em Esqueci minha senha.", false);
+  try {
+    const r = await authFetch("/recover?redirect_to=" + encodeURIComponent(location.origin + location.pathname),
+      {method:"POST", body:JSON.stringify({email})});
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(traduzErroAuth(d.msg || d.message)); }
+    loginMsg("Se esse e-mail tiver conta, o Supabase enviou um link para criar uma nova senha. Confira sua caixa de entrada.", true);
+  } catch(err) { loginMsg(err.message, false); }
+};
+$("btnSair").onclick = async () => {
+  try { if (sessao) await authFetch("/logout", {method:"POST", headers:{Authorization:"Bearer " + sessao.access_token}}); } catch(e) {}
+  salvarSessao(null); rows = []; $("lista").innerHTML = ""; mostrarLogin();
+};
+function listaAcessosRender() {
+  let lista = []; try { lista = JSON.parse(localStorage.getItem("radar_acessos_criados") || "[]"); } catch(e) {}
+  $("listaAcessos").innerHTML = lista.length
+    ? lista.map(a => "<li>" + esc(a.email) + " · criado em " + esc(a.quando) + "</li>").join("")
+    : "<li>Nenhum acesso criado por aqui ainda.</li>";
+}
+$("btnAdmin").onclick = () => {
+  if (!sessao || !sessao.user || (sessao.user.email || "").toLowerCase() !== ADMIN_EMAIL) return;
+  $("app").style.display = "none"; $("adminView").style.display = "block"; listaAcessosRender();
+};
+$("btnVoltar").onclick = () => { $("adminView").style.display = "none"; $("app").style.display = "block"; };
+$("btnCopiarSql").onclick = async () => {
+  try { await navigator.clipboard.writeText($("sqlTrava").textContent); $("btnCopiarSql").textContent = "Copiado ✓"; }
+  catch(e) { $("btnCopiarSql").textContent = "Selecione e copie o texto acima"; }
+};
+$("criarForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("novoEmail").value.trim().toLowerCase(), senha = $("novaSenha").value;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $("adminMsg").textContent = "Digite um e-mail válido do cliente."; return; }
+  if (!/^\d{6}$/.test(senha)) { $("adminMsg").textContent = "A senha do cliente precisa ter exatamente 6 dígitos (só números)."; return; }
+  $("adminMsg").textContent = "Criando…";
+  try {
+    const r = await authFetch("/signup", {method:"POST", body:JSON.stringify({email, password:senha, data:{role:"usuario"}})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(traduzErroAuth(d.msg || d.message || d.error_description || d.error));
+    if (d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0)
+      throw new Error("Esse e-mail já tem conta.");
+    let lista = []; try { lista = JSON.parse(localStorage.getItem("radar_acessos_criados") || "[]"); } catch(err) {}
+    lista.push({email, quando:new Date().toLocaleDateString("pt-BR")});
+    localStorage.setItem("radar_acessos_criados", JSON.stringify(lista));
+    listaAcessosRender();
+    $("adminMsg").textContent = "Acesso criado para " + email + ". A pessoa confirma pelo e-mail e entra com a senha de 6 dígitos.";
+    e.target.reset();
+  } catch(err) { $("adminMsg").textContent = err.message; }
+});
+function aplicarTema(t){document.documentElement.dataset.tema=t;try{localStorage.setItem('radar_tema',t)}catch(e){}$('btnTema').textContent=t==='claro'?'🌙 Escuro':'☀️ Branco';}
+aplicarTema(document.documentElement.dataset.tema==='claro'?'claro':'escuro');
+$('btnTema').onclick=()=>aplicarTema(document.documentElement.dataset.tema==='claro'?'escuro':'claro');
+async function carregarTemperatura(){
+  const el=$('temperatura');
+  try{
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=-2.5297&longitude=-44.2825&current=temperature_2m&timezone=America%2FFortaleza');
+    if(!r.ok) throw new Error('clima');
+    const d=await r.json();
+    const t=d&&d.current?d.current.temperature_2m:null;
+    if(typeof t!=='number') throw new Error('clima');
+    el.textContent='🌡️ '+Math.round(t)+'°C';
+    el.style.display='inline-block';
+  }catch(e){ el.style.display='none'; }
+}
+carregarTemperatura();
+initAuth();
+</script>
 </body>
 </html>

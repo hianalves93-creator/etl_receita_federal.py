@@ -292,17 +292,17 @@ def montar_radar(cur) -> None:
         cur.execute(ddl)
     cur.execute("ANALYZE empresas")
     # A tabela é recriada a cada carga, então permissão de leitura do app
-    # (chave publicável = papel anon/authenticated via PostgREST) precisa
+    # (chave publicável = papel authenticated (login obrigatório; anon sem acesso) via PostgREST) precisa
     # ser reaplicada aqui, senão o app recebe 401 permission denied.
     cur.execute("ALTER TABLE empresas ENABLE ROW LEVEL SECURITY")
     cur.execute("DROP POLICY IF EXISTS leitura_app ON empresas")
     cur.execute("CREATE POLICY leitura_app ON empresas FOR SELECT "
-                "TO anon, authenticated USING (true)")
-    cur.execute("GRANT SELECT ON empresas TO anon, authenticated")
-    cur.execute("GRANT UPDATE (nao_contatar) ON empresas TO anon, authenticated")
+                "TO authenticated USING (true)")
+    cur.execute("GRANT SELECT ON empresas TO authenticated")
+    cur.execute("GRANT UPDATE (nao_contatar) ON empresas TO authenticated")
     cur.execute("DROP POLICY IF EXISTS atualiza_nao_contatar ON empresas")
     cur.execute("CREATE POLICY atualiza_nao_contatar ON empresas FOR UPDATE "
-                "TO anon, authenticated USING (true) WITH CHECK (true)")
+                "TO authenticated USING (true) WITH CHECK (true)")
     log("radar: tabela empresas pronta para o app (leitura liberada)")
 
 
@@ -440,14 +440,14 @@ def main() -> int:
                 cur.execute("ALTER TABLE empresas ENABLE ROW LEVEL SECURITY")
                 cur.execute("DROP POLICY IF EXISTS leitura_app ON empresas")
                 cur.execute("CREATE POLICY leitura_app ON empresas FOR SELECT "
-                            "TO anon, authenticated USING (true)")
-                cur.execute("GRANT SELECT ON empresas TO anon, authenticated")
+                            "TO authenticated USING (true)")
+                cur.execute("GRANT SELECT ON empresas TO authenticated")
                 cur.execute("GRANT UPDATE (nao_contatar) ON empresas "
-                            "TO anon, authenticated")
+                            "TO authenticated")
                 cur.execute("DROP POLICY IF EXISTS atualiza_nao_contatar "
                             "ON empresas")
                 cur.execute("CREATE POLICY atualiza_nao_contatar ON empresas "
-                            "FOR UPDATE TO anon, authenticated "
+                            "FOR UPDATE TO authenticated "
                             "USING (true) WITH CHECK (true)")
                 cur.execute("SELECT count(*) FROM empresas")
                 log(f"leitura liberada; empresas na base: {cur.fetchone()[0]:,}")
